@@ -1,0 +1,358 @@
+import asyncio
+import json
+import time
+from .agent import ChatMessage, chat_turn, model_client
+from .voice import speak, transcribe
+from contextlib import asynccontextmanager
+from contextvars import ContextVar
+from typing import Annotated, Literal
+from urllib.parse import urlsplit
+
+import jwt
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
+from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from mcp.server.fastmcp import FastMCP
+from sqlalchemy import select
+from starlette.concurrency import run_in_threadpool
+
+from .commerce import Commerce, Rejected, receipt
+from .db import Account, Order, Settings, Token, database, digest, issue, transaction
+from .models import Allergen, Cart, Checkout, Edit, Filters, Menu, Preview, Profile, Receipt, Results
+
+bearer = HTTPBearer()
+owner_context = ContextVar("owner")
+
+
+def build(settings):
+    engine = database(settings.database_url)
+    if settings.neon_auth_base_url:
+        auth_url = settings.neon_auth_base_url.rstrip("/")
+        issuer = audience = "https://" + urlsplit(auth_url).netloc
+        algorithms = ["EdDSA"]
+        keys = jwt.PyJWKClient(settings.neon_auth_jwks_url or auth_url + "/.well-known/jwks.json", timeout=5)
+    else:
+        issuer = settings.supabase_url.rstrip("/") + "/auth/v1"
+        audience = "authenticated"
+        algorithms = ["ES256", "RS256"]
+        keys = jwt.PyJWKClient(issuer + "/.well-known/jwks.json") if settings.supabase_url else None
+    mcp = FastMCP("Twiggy", stateless_http=True, json_response=True)
+
+    @asynccontextmanager
+    async def lifespan(app):
+        async with mcp.session_manager.run(), model_client(settings) as shared:
+            app.state.model = shared
+            yield
+        engine.dispose()
+
+    app = FastAPI(title="Twiggy", lifespan=lifespan)
+    app.state.engine = engine
+
+    @app.exception_handler(Rejected)
+    async def rejected(request, exc):
+        return JSONResponse({"detail": str(exc)}, status_code=409)
+
+    @app.post("/api/eval/token")
+    def eval_token(profile: Profile):
+        with transaction(engine) as session:
+            account = Account(profile=profile.model_dump())
+            session.add(account)
+            return issue(session, account)
+
+    @app.post("/api/profile")
+    def save_profile(profile: Profile | None = None, credentials: HTTPAuthorizationCredentials = Depends(bearer)):
+        """Exchange a verified identity token for a Twiggy bearer and save the profile."""
+        if keys is None:
+            raise HTTPException(503, "Identity provider unavailable")
+        token = credentials.credentials
+        try:
+            key = keys.get_signing_key_from_jwt(token)
+            # A freshly minted Neon token can be a few seconds ahead of the API clock.
+            claims = jwt.decode(token, key.key, algorithms=algorithms,
+                                issuer=issuer, audience=audience,
+                                leeway=5 if settings.neon_auth_base_url else 0,
+                                options={"require": ["exp", "sub", "iat"]})
+            # Keep expiry strict even when allowing small clock differences at issue.
+            if int(claims["exp"]) <= time.time() or not claims["sub"] or claims.get("role") == "anonymous":
+                raise HTTPException(401, "Sign in required")
+        except jwt.exceptions.PyJWKClientConnectionError:
+            raise HTTPException(503, "Identity provider unavailable") from None
+        except jwt.PyJWTError:
+            raise HTTPException(401, "Invalid session") from None
+        subject = f"{issuer}|{claims['sub']}" if settings.neon_auth_base_url else claims["sub"]
+        with transaction(engine) as session:
+            account = session.scalar(select(Account).where(Account.subject == subject).with_for_update())
+            if account is None:
+                if profile is None:
+                    return {"needs_profile": True}
+                account = Account(subject=subject, profile=profile.model_dump())
+                session.add(account)
+            elif profile is not None and account.profile != profile.model_dump():
+                account.profile = profile.model_dump()
+                account.cart = {}
+                account.preview = None
+            return {**issue(session, account), "profile": account.profile}
+
+    def authenticate(token):
+        if not token.startswith("tg_"):
+            return None
+        with transaction(engine) as session:
+            record = session.get(Token, digest(token))
+            if record and record.expires > time.time():
+                return record.owner
+        return None
+
+    def service(credentials: HTTPAuthorizationCredentials = Depends(bearer)):
+        owner = authenticate(credentials.credentials)
+        if not owner:
+            raise HTTPException(401, "Invalid or expired token")
+        with transaction(engine) as session:
+            yield Commerce(session, owner)
+
+    Backend = Annotated[Commerce, Depends(service)]
+
+    conversations = {}
+
+    def chat_identity(token):
+        with transaction(engine) as session:
+            record = session.get(Token, digest(token))
+            if not record or record.expires <= time.time():
+                raise HTTPException(401, "Session expired")
+            return record.owner, session.get(Account, record.owner).profile["budget"], record.expires
+
+    async def conversation(credentials: HTTPAuthorizationCredentials = Depends(bearer)):
+        token = credentials.credentials
+        owner, budget, expires = await run_in_threadpool(chat_identity, token)
+        for key, (expiry, lock, _) in list(conversations.items()):
+            if expiry <= time.time() and not lock.locked():
+                del conversations[key]
+        key = (owner, digest(token))
+        if key not in conversations:
+            latest = await run_in_threadpool(latest_order, owner)
+            conversations.setdefault(key, (expires, asyncio.Lock(), {"order":latest} if latest else {}))
+        _, lock, memory = conversations[key]
+        return token, budget, lock, memory
+
+    def latest_order(owner):
+        with transaction(engine) as session:
+            return session.scalar(select(Order.id).where(Order.owner == owner).order_by(Order.placed.desc(), Order.id).limit(1))
+
+    @app.post("/api/chat")
+    async def chat(body: ChatMessage, stream: bool = False, context=Depends(conversation)):
+        token, budget, lock, memory = context
+        events = asyncio.Queue()
+
+        async def execute():
+            async with lock:
+                memory.pop("last_reply", None)
+                try:
+                    result = await chat_turn(settings, token, body.message, memory, budget,
+                                             events.put_nowait if stream else None,
+                                             getattr(app.state, "observe", None), getattr(app.state, "model", None))
+                except (ExceptionGroup, asyncio.CancelledError) as exc:
+                    memory.pop("pending", None)
+                    if isinstance(exc, asyncio.CancelledError):
+                        raise
+                    raise HTTPException(502, "Review your cart before retrying.") from None
+                memory["last_reply"] = result["reply"]
+                return result
+
+        if not stream:
+            return await execute()
+
+        async def produce():
+            try:
+                result = await execute()
+                events.put_nowait({"type":"done", **result})
+            except Exception:
+                events.put_nowait({"type":"error", "message":"Review your cart before retrying."})
+
+        async def event_stream():
+            task = asyncio.create_task(produce())
+            try:
+                while True:
+                    try:
+                        event = await asyncio.wait_for(events.get(), timeout=10)
+                    except TimeoutError:
+                        yield ": keepalive\n\n"
+                        continue
+                    yield "data: " + json.dumps(event) + "\n\n"
+                    if event["type"] in ("done", "error"):
+                        break
+            finally:
+                task.cancel()
+                await asyncio.gather(task, return_exceptions=True)
+
+        return StreamingResponse(event_stream(), media_type="text/event-stream",
+                                 headers={"Cache-Control":"no-store, no-transform", "X-Accel-Buffering":"no",
+                                          "Content-Encoding":"identity"})
+
+    @app.post("/api/voice/transcribe")
+    async def voice_input(request: Request, context=Depends(conversation)):
+        return await transcribe(request, settings)
+
+    @app.post("/api/voice/reply")
+    async def voice_output(context=Depends(conversation)):
+        _, _, lock, memory = context
+        async with lock:
+            reply = memory.get("last_reply")
+            if not reply:
+                raise HTTPException(409, "Ask Genie a question first.")
+            return await speak(settings, reply)
+
+    @app.delete("/api/session")
+    def logout(credentials: HTTPAuthorizationCredentials = Depends(bearer)):
+        with transaction(engine) as session:
+            record = session.get(Token, digest(credentials.credentials))
+            if record:
+                session.delete(record)
+        return {"ok": True}
+
+    @app.get("/api/restaurants")
+    def restaurants(store: Backend, filters: Annotated[Filters, Query()]) -> Results:
+        return store.search(filters)
+
+    @app.get("/api/restaurants/{restaurant_id}/menu")
+    def menu(store: Backend, restaurant_id: str, filters: Annotated[Filters, Query()]) -> Menu:
+        return store.menu(restaurant_id, filters)
+
+    @app.get("/api/cart")
+    def view(store: Backend) -> Cart:
+        return store.cart()
+
+    @app.post("/api/cart")
+    def change(store: Backend, edit: Edit) -> Cart:
+        return store.edit(edit)
+
+    @app.post("/api/orders/preview")
+    def preview(store: Backend, approved_id: str | None = None) -> Preview:
+        return store.preview(approved_id)
+
+    @app.post("/api/orders")
+    def checkout(store: Backend, data: Checkout) -> Receipt:
+        return store.place(data)
+
+    @app.get("/api/orders/{order_id}")
+    def track(store: Backend, order_id: str) -> Receipt:
+        return store.track(order_id)
+
+    @app.get("/api/orders")
+    def recent_orders(store: Backend) -> list[Receipt]:
+        query = select(Order).where(Order.owner == store.user.id).order_by(Order.placed.desc(), Order.id).limit(10)
+        return [receipt(order) for order in store.session.scalars(query)]
+
+    def current_receipt(token, order_id):
+        # Finish each read before waiting for the next status, freeing the pool connection.
+        with transaction(engine) as session:
+            order = session.scalar(select(Order).join(Token, Token.owner == Order.owner).where(
+                Order.id == order_id, Token.digest == digest(token), Token.expires > time.time()))
+            if not order:
+                raise HTTPException(404, "Order unavailable")
+            return receipt(order)
+
+    @app.get("/api/orders/{order_id}/events")
+    async def events(order_id: str, credentials: HTTPAuthorizationCredentials = Depends(bearer)):
+        token = credentials.credentials
+        initial = await run_in_threadpool(current_receipt, token, order_id)
+
+        async def stream():
+            order = initial
+            previous = None
+            while True:
+                if order.status != previous:
+                    yield "data: " + order.model_dump_json() + "\n\n"
+                    previous = order.status
+                else:
+                    yield ": keepalive\n\n"
+                if order.status in ("DELIVERED", "CANCELLED"):
+                    break
+                await asyncio.sleep(3 if order.status in ("PLACED", "ACCEPTED") else 10)
+                try:
+                    order = await run_in_threadpool(current_receipt, token, order_id)
+                except HTTPException:
+                    break
+
+        return StreamingResponse(stream(), media_type="text/event-stream",
+                                 headers={"Cache-Control":"no-store, no-transform", "X-Accel-Buffering":"no",
+                                          "Content-Encoding":"identity"})
+
+    @app.post("/api/orders/{order_id}/cancel")
+    def cancel(store: Backend, order_id: str) -> Receipt:
+        return store.track(order_id, cancel=True)
+
+    def run(action, *args):
+        with transaction(engine) as session:
+            return action(Commerce(session, owner_context.get()), *args)
+
+    @mcp.tool()
+    def search_restaurants(cuisine: str = "", veg: bool = False, max_price: int | None = None,
+                           min_rating: float = 0, max_eta: int | None = None, min_spice: int = 1,
+                           exclude: list[Allergen] | None = None, recommend: bool = False,
+                           dish: str = "", restaurant: str = "", restaurant_id: str = "",
+                           max_spice: int = 5, jain: bool = False, omit_id: str = "") -> Results:
+        """Find open local restaurants with qualifying dishes. ETA in minutes, price in rupees."""
+        return run(Commerce.search, Filters(cuisine=cuisine, veg=veg, max_price=max_price,
+                   min_rating=min_rating, max_eta=max_eta, min_spice=min_spice, exclude=exclude or [],
+                   dish=dish, restaurant=restaurant, restaurant_id=restaurant_id,
+                   max_spice=max_spice, jain=jain, omit_id=omit_id), recommend)
+
+    @mcp.tool()
+    def get_menu(restaurant_id: str, filters: Filters | None = None) -> Menu:
+        """List profile-compatible dishes. Use filters for additional user requirements."""
+        return run(Commerce.menu, restaurant_id, filters or Filters())
+
+    @mcp.tool()
+    def add_to_cart(dish_id: str, quantity: int = 1, operation: Literal["add","set","remove","swap"] = "add",
+                    replace_id: str | None = None, max_total: int | None = None,
+                    expected_quantity: int | None = None, expected_price: int | None = None) -> Cart:
+        """Edit the cart. For swap supply replace_id. Include the user's explicit total cap."""
+        return run(Commerce.edit, Edit(dish_id=dish_id, quantity=quantity, operation=operation,
+                                      replace_id=replace_id, max_total=max_total,
+                                      expected_quantity=expected_quantity, expected_price=expected_price))
+
+    @mcp.tool()
+    def view_cart() -> Cart:
+        """Show the current user's cart."""
+        return run(Commerce.cart)
+
+    @mcp.tool()
+    def preview_order(approved_id: str | None = None) -> Preview:
+        """Show the quote and wait for yes. If requires_second_confirmation, pass its ID as approved_id here after yes and ask again."""
+        return run(Commerce.preview, approved_id)
+
+    @mcp.tool()
+    def place_order(confirmation_id: str, second_confirmation: bool = False) -> Receipt:
+        """After approval, consume the preview once. Above ₹2000 ask twice before setting second_confirmation."""
+        return run(Commerce.place, Checkout(confirmation_id=confirmation_id, second_confirmation=second_confirmation))
+
+    @mcp.tool()
+    def track_order(order_id: str) -> Receipt:
+        """Read the current status of your order."""
+        return run(Commerce.track, order_id)
+
+    @mcp.tool()
+    def cancel_order(order_id: str) -> Receipt:
+        """Cancel your own order before preparation begins."""
+        return run(Commerce.track, order_id, True)
+
+    transport = mcp.streamable_http_app()
+
+    async def protected(scope, receive, send):
+        request = Request(scope)
+        scheme, _, token = request.headers.get("authorization", "").partition(" ")
+        owner = await run_in_threadpool(authenticate, token) if scheme.lower() == "bearer" else None
+        if not owner:
+            response = JSONResponse({"detail": "Bearer token required"}, 401,
+                                    headers={"WWW-Authenticate": "Bearer"})
+            return await response(scope, receive, send)
+        marker = owner_context.set(owner)
+        try:
+            await transport(scope, receive, send)
+        finally:
+            owner_context.reset(marker)
+
+    app.mount("/", protected)
+    return app
+
+
+app = build(Settings())
