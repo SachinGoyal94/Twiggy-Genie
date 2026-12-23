@@ -130,6 +130,25 @@ aside {position:sticky;top:16px;align-self:start;max-height:calc(100dvh - 32px);
  .meta {margin:8px 0}
 }
 .grid article:has(.picks) .dock {position:static}
+.group h2 {font-size:18px}
+.group p,.group [role=status],.guest p {font-size:14px;line-height:1.55;margin:10px 0}
+.group input {margin:0 0 12px;padding:10px;font-size:13px}
+.group button {font-size:14px;margin:4px 12px 4px 0}
+.group .closeGroup {color:#785f52}
+.guest {max-width:920px;margin:32px auto}
+.guest .actions {margin-bottom:28px}
+.guest [role=status],.group [role=status]{color:#256348;font-weight:600}
+.guestMenu {display:grid;gap:10px;margin:18px 0}
+.guestDish {background:white;border:1px solid var(--line);border-radius:16px;display:grid;align-items:center;gap:14px;padding:12px;grid-template-columns:72px 1fr 68px 92px}
+.guestDish .photo {border-radius:12px}
+.guestDish select,.guestDish button {margin:0;padding:10px;border-radius:12px}
+.guestDish button {background:#ffede1;justify-content:center}
+.guestDish small {display:block;margin-top:6px;line-height:1.4;color:#765d4b}
+@media(max-width:560px){
+ .guestDish {grid-template-columns:60px 1fr auto;gap:10px}
+ .guestDish>div:nth-child(2){grid-column:2/-1}
+ .guestDish select{grid-column:2;width:64px;justify-self:end}
+}
 .history {padding:15px 20px}
 .history h2 {font-size:18px;margin:4px 0}
 @media(min-width:731px) and (max-width:950px) {

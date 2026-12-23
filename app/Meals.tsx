@@ -13,7 +13,7 @@ const dishes = [
   'Veg Dum Biryani','Veg Hakka Noodles','Veg Manchurian','Veg Thali'
 ]
 
-function Photo({name}:{name:string}){
+export function Photo({name}:{name:string}){
   const index=dishes.indexOf(name.split(' (')[0])
   if(index<0) return null
   const x=[93,281,462,637,811,984,1163][index%7]

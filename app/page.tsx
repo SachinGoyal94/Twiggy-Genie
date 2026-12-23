@@ -5,6 +5,7 @@ import { createAuthClient } from '@neon/auth/next'
 import Image from 'next/image'
 import { ArrowRight, Soup, Eye, EyeOff, LockKeyhole, Mail, LogOut, MapPin } from 'lucide-react'
 import Chat, { type Cart } from './Chat'
+import {Guest} from './Group'
 import photo from './biryani.png'
 
 const auth = createAuthClient()
@@ -31,6 +32,13 @@ export default function Page() {
   const [cart,setCart] = useState<Cart>()
   const [city,setCity] = useState('')
   const [demo,setDemo] = useState(false)
+  const [invite,setInvite] = useState('')
+  useEffect(()=>{
+    function readInvite(){setInvite(/^#join=([a-zA-Z0-9_-]{43})$/.exec(location.hash)?.[1]||'')}
+    readInvite()
+    window.addEventListener('hashchange',readInvite)
+    return ()=>window.removeEventListener('hashchange',readInvite)
+  },[])
 
   async function openDemo(saved?:string) {
     setBusy(true)
@@ -130,12 +138,14 @@ export default function Page() {
   if(mode==='chat') return <main className="workspace">
     <header>{brand}<span><MapPin size={16}/>{city}</span><button onClick={logout}><LogOut size={17}/>{demo?'Exit demo':'Sign out'}</button></header>
     {error && <p role="alert">{error}</p>}
-    {cart && <Chat token={token} initialCart={cart}/>}
+    {invite?<Guest token={token} invite={invite} leave={()=>{history.replaceState(null,'',location.pathname);setInvite('')}}/>:
+      cart && <Chat token={token} initialCart={cart}/>}
     </main>
 
   return <main className="auth"><div className="hero"><Image src={photo} alt="Paneer biryani with mint and lime" fill priority sizes="(max-width: 760px) 100vw, 50vw"/></div>
     <section className="panel">{brand}
       <form key={mode} onSubmit={submit}>
+        {invite&&<p>Join a group order. Sign in to see dishes that fit your preferences.</p>}
         <h1>{{login:'Welcome back',register:'Create your account',verify:'Check your email',profile:'Your preferences'}[mode]}</h1>
         <p>{{login:'Sign in to find your next meal.',register:'Get started with Twiggy Genie.',verify:'Enter the verification code sent to '+email+'.',profile:'Genie uses these details to find meals for you.'}[mode]}</p>
         {mode==='profile' ? <>

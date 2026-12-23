@@ -1,4 +1,5 @@
 import {Basket, Picks, Tracker, type Pick, type Order} from './Meals'
+import {Host} from './Group'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Mic, Send, Sparkles, Flame, Clock3, Wallet, RotateCcw, Square, Volume2, ChevronDown, Check, Trash2 } from 'lucide-react'
 
@@ -42,6 +43,13 @@ async function* readEvents(response:Response):AsyncGenerator<EventData>{
 export default function Chat({token,initialCart}:Props){
   const [cart,setCart] = useState(initialCart)
   const [messages,setMessages] = useState<Message[]>([])
+  const groupChanged=useCallback((next:Cart)=>{
+    setCart(next)
+    setMessages(all=>all.map((m,i)=>i!==all.length-1?m:{
+      ...m,confirm:false,picks:undefined,
+      reply:m.confirm?'This preview has expired. Review the current cart before ordering.':m.reply
+    }))
+  },[])
   const [orders,setOrders] = useState<Order[]>([])
   const [remembered,setRemembered] = useState(false)
   const started = useRef(false)
@@ -269,5 +277,6 @@ export default function Chat({token,initialCart}:Props){
   </article><aside>
     {orders.map(order=><Tracker key={order.order_id} initial={order} token={token} onDelivered={onDelivered}/>)}
     <Basket cart={cart} send={send} busy={busy} confirm={confirm}/>
+    <Host cart={cart} token={token} busy={busy} changed={groupChanged}/>
   </aside></section>
 }
