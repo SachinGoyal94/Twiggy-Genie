@@ -1,6 +1,7 @@
 *{box-sizing:border-box}body{margin:0;background:#fffcf6;color:#28231e;font:16px Arial,sans-serif}button,input,select{font:inherit}button{border:none;background:none;padding:0;color:#ba3b13;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:8px}button:disabled{opacity:.6;cursor:wait}.auth{display:grid;grid-template-columns:1fr 1fr;min-height:100dvh}.hero{position:relative;background:#eb531e}.hero img{object-fit:cover}.panel{display:flex;flex-direction:column;padding:6vh 8vw 9vh}.brand{display:flex;align-items:center;font-size:25px;letter-spacing:-1.3px;font-weight:800;gap:5px}.brand span{display:grid;place-items:center;background:#d54110;color:white;width:42px;height:42px;border-radius:15px;margin-right:6px}.brand em{color:#c9400e;font-family:Georgia,serif}.panel form{width:100%;max-width:410px;margin:auto;padding:52px 0 20px}h1{font:normal clamp(40px,4vw,62px)/1.05 Georgia,serif;letter-spacing:-2.5px;margin:0}p{color:#756b61;line-height:1.6;margin:14px 0 32px}label,legend{display:block;font-size:14px;font-weight:600;margin-top:22px}.field,input,select{display:flex;align-items:center;width:100%;border:1px solid #ddd5ca;background:white;padding:15px;border-radius:13px;margin-top:9px;font-size:16px;font-weight:400;color:#29241f}.field{gap:12px}.field input{border:none;padding:0;margin:0;outline:0}.field svg{width:19px;height:19px;color:#84776b;flex-shrink:0}.field:focus-within,input:focus-visible,select:focus-visible{outline:2px solid #e37949}.field input:focus-visible{outline:0}.primary,.composer button{display:flex;justify-content:center;gap:12px;background:#ce400e;color:white;border-radius:13px;padding:17px;width:100%;margin-top:30px}.primary:hover{background:#af3308}footer{text-align:center;font-size:14px;color:#756b61;margin-top:26px}fieldset{border:0;padding:0;margin:22px 0 0}fieldset label,fieldset input{display:inline-block;width:auto;margin:9px 8px 0 0;text-transform:capitalize;font-weight:400}input{accent-color:#ce400e}[role=alert]{color:#aa260b;margin:14px 0}
 .demo {margin:25px auto 0;display:flex;font-size:14px;border-top:1px solid #eadfd3;padding:22px 12px 0}
 .workspace {max-width:1360px;margin:auto;padding:0 4vw 28px;--line:#e9e1d7;--accent:#c44012}
+.restoring {min-height:100dvh;display:grid;justify-items:center;align-content:center}
 .workspace header,.workspace h2,.workspace header>span,.shortcuts,.shortcuts button,.bot,.facts,.rating,.buy,.subtotal,.stepper,.actions,.meta,.tracker small,.composer,.tracker li,.reason {display:flex;align-items:center;gap:8px}
 .workspace header {height:86px;border-bottom:1px solid var(--line);gap:24px;font-size:14px}
 header .brand {margin-right:auto}
@@ -135,6 +136,19 @@ aside {position:sticky;top:16px;align-self:start;max-height:calc(100dvh - 32px);
 .past[open] summary {margin-bottom:10px}
 .past[open] {max-height:340px;overflow:auto}
 .clearChat {font-size:13px;margin-top:12px;color:#825f4d}
+.resume {margin:22px 0;padding:20px;background:#fff;border:1px solid #e2d7c8;border-radius:18px;overflow-wrap:anywhere}
+.resume p {font-size:15px;margin:10px 0 18px}
+.loadingPicks {margin-top:30px;display:grid;gap:14px}
+.loadingPicks span {height:105px;background:linear-gradient(90deg,#f1e9df 25%,#faf6f0 50%,#f1e9df 75%);background-size:200% 100%;border-radius:18px}
+@media(prefers-reduced-motion:no-preference) {
+ .loadingPicks span {animation:pulsePick 1.6s linear infinite}
+ @keyframes pulsePick {to {background-position:-200% 0}}
+}
+@media(max-width:480px) {
+ .budgetForm {flex-wrap:wrap;gap:6px}
+ .budgetForm label {flex-basis:100%}
+ .workspace header {flex-wrap:wrap}
+}
 .budgetForm {display:flex;gap:16px;align-items:end;background:#fff2e6;padding:16px;border-radius:16px;margin-top:12px}
 .budgetForm label {margin:0;flex:1;min-width:100px}
 .budgetForm button {padding:13px 5px;font-size:14px}

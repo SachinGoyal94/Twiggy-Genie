@@ -36,6 +36,7 @@ class Intent(BaseModel):
 
 class ChatMessage(BaseModel):
     message: str = Field(min_length=1, max_length=800)
+    fresh_view: bool = False
 
 
 # The typed Gemini schema omits additionalProperties. Local validation still rejects extras.

@@ -66,5 +66,8 @@ def test_clear_and_qualified_approval(tmp_path,monkeypatch):
         c.delete("/api/history",headers=h).raise_for_status()
         assert c.post("/api/voice/reply",headers=h).status_code==409
         assert "order_budget" not in ask("approve budget 4000")
+        assert ask("cart")["confirm"]
+        after_reload=c.post("/api/chat",headers=h,json={"message":"yes","fresh_view":True}).raise_for_status()
+        assert after_reload.json()["trace"]==["view_cart"]
         assert c.get("/api/cart",headers=h).json()["total"]==343
         assert c.get("/api/orders",headers=h).json()==[]

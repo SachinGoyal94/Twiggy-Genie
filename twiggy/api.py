@@ -257,6 +257,9 @@ def build(settings):
         async def execute():
             async with lock:
                 memory.pop("last_reply", None)
+                if body.fresh_view:
+                    for key in ("pending", "proposal", "options", "pick_rules"):
+                        memory.pop(key, None)
                 memory["constraints"] = rules
                 proposal = memory.pop("proposal", None)
                 text = body.message.strip().casefold()

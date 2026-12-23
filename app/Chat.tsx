@@ -8,7 +8,7 @@ export type Cart = {
   total:number
   eta_minutes:number
 }
-export type Message = {question:string, reply:string, trace:string[],picks?:Pick[],quantity?:number,swap?:boolean,confirm?:boolean,proposal?:number}
+export type Message = {question:string, reply:string, trace:string[],picks?:Pick[],quantity?:number,swap?:boolean,confirm?:boolean,proposal?:number,failed?:boolean}
 type Props = {token:string, initialCart:Cart, historyRows:Message[], onHistory:(rows:Message[])=>void, defaultBudget:number, orderBudget?:number, onBusy:(value:boolean)=>void}
 type EventData =
   | {type:'tool',name:string}
@@ -46,18 +46,22 @@ export default function Chat({token,initialCart,historyRows,onHistory,defaultBud
   const [past,setPast]=useState(historyRows)
   async function clearHistory(){
     if(!window.confirm('Delete your saved chat? Your cart and order history will stay available.'))return
+    silence()
+    setStatus('clearing')
+    setError('')
     try{
       const response=await fetch('/commerce/history',{method:'DELETE',headers:{Authorization:'Bearer '+token}})
       if(!response.ok)throw Error()
       setPast([]);onHistory([]);setMessages([])
     }catch{setError('Could not clear chat. Please try again.')}
+    finally{setStatus('idle')}
   }
   const [cart,setCart] = useState(initialCart)
   const [messages,setMessages] = useState<Message[]>([])
   const groupChanged=useCallback((next:Cart)=>{
     setCart(next)
     setMessages(all=>all.map((m,i)=>i!==all.length-1?m:{
-      ...m,confirm:false,picks:undefined,
+      ...m,confirm:false,picks:undefined,proposal:undefined,
       reply:m.confirm?'This preview has expired. Review the current cart before ordering.':m.reply
     }))
   },[])
@@ -68,7 +72,7 @@ export default function Chat({token,initialCart,historyRows,onHistory,defaultBud
   const onDelivered = useCallback(()=>setRemembered(true),[])
   const [draft,setDraft] = useState('')
   const [spoken,setSpoken] = useState(false)
-  const [status,setStatus] = useState<'idle'|'requesting'|'recording'|'transcribing'|'sending'>('idle')
+  const [status,setStatus] = useState<'idle'|'requesting'|'recording'|'transcribing'|'sending'|'clearing'>('idle')
   const [playing,setPlaying] = useState(false)
   const [error,setError] = useState('')
   const recorder = useRef<MediaRecorder|null>(null)
@@ -186,7 +190,7 @@ export default function Chat({token,initialCart,historyRows,onHistory,defaultBud
     const update=()=>setMessages([...messages,{...turn}])
     update()
     try{
-      const response=await post('chat?stream=true',JSON.stringify({message:question}))
+      const response=await post('chat?stream=true',JSON.stringify({message:question,fresh_view:!messages.length||!!messages.at(-1)?.failed}))
       for await(const event of readEvents(response)){
         if(event.type==='error') throw Error(event.message)
         if(event.type==='tool') turn.trace=[...turn.trace,event.name]
@@ -212,7 +216,9 @@ export default function Chat({token,initialCart,historyRows,onHistory,defaultBud
       }
       throw Error('Connection interrupted. Check your cart before retrying.')
     }catch(e){
-      turn.reply=e instanceof Error ? e.message : 'Please review your cart.'
+      turn.failed=true
+      turn.reply=e instanceof TypeError?'Connection lost. Check your cart and recent orders before trying again.':
+        e instanceof Error ? e.message : 'Please review your cart.'
       update()
     }finally{setStatus('idle');setSpoken(false)}
   }
@@ -228,7 +234,7 @@ export default function Chat({token,initialCart,historyRows,onHistory,defaultBud
         setOrders(current=>current.length?current:active.length?active:history.slice(0,1))
         setRemembered(history.some(o=>o.status==='DELIVERED'))
       }).catch(()=>setError('Order history unavailable. Refresh to reconnect.'))
-    if(!historyRows.length||!initialCart.items.length)void send('show picks','')
+    if(!initialCart.items.length)void send('show picks','')
   },[token,initialCart])
 
   const last=messages.at(-1)
@@ -262,6 +268,13 @@ export default function Chat({token,initialCart,historyRows,onHistory,defaultBud
       <small>Saved for this account. Review the current cart for a new quote.</small>
       {past.map((m,i)=><div className="turn" key={i}><p className="question">{m.question}</p><p>{m.reply}</p></div>)}
     </details>}
+    {!messages.length && cart.items.length>0 && <div className="resume">
+      <strong>Your cart is saved · ₹{cart.total}</strong>
+      <p>{cart.items.map(item=>item.quantity+' × '+item.name).join(' · ')}</p>
+      <div className="actions"><button className="accept" disabled={busy} onClick={()=>send('cart','Review saved cart')}>Check total and delivery time</button>
+        <button disabled={busy} onClick={()=>send('show picks','Show more dishes')}>Add more</button></div>
+    </div>}
+    {status==='sending'&&!last?.question&&!last?.reply&&<div className="loadingPicks" aria-hidden="true"><span/><span/><span/></div>}
     {messages.map((m,i)=>{
       const latest=i===messages.length-1
       if(!m.question && !latest) return null
@@ -270,7 +283,8 @@ export default function Chat({token,initialCart,historyRows,onHistory,defaultBud
         {(m.reply||m.picks) && <div className="bot"><Sparkles size={17}/>
           {m.question||!m.picks?.length?'Genie':m.swap?'Swap your current dish':cart.items.length?'From the same kitchen':m.picks.some(p=>p.past_orders)?'Picked from your history':'Picks for you'}
         </div>}
-        {(m.question||!m.picks?.length) && <p aria-live="polite">{m.reply}</p>}
+        {(m.question||!m.picks?.length) && <p aria-live="polite" role={m.failed?'alert':undefined}>{m.reply}</p>}
+        {m.failed&&latest&&<div className="actions"><button disabled={busy} onClick={()=>window.location.reload()}>Reload cart and orders</button></div>}
         {latest && m.picks && <Picks items={m.picks} send={send} quantity={m.quantity} swap={m.swap} disabled={busy}/>}
         {!latest && m.picks && <small>{m.picks.map(p=>p.name).join(' · ')}</small>}
         {latest && m.proposal && <div className="actions">
@@ -284,7 +298,7 @@ export default function Chat({token,initialCart,historyRows,onHistory,defaultBud
         <div className="meta">
           {m.trace.length>0 && <details><summary><ChevronDown size={15}/>{m.trace.length} tool {m.trace.length===1?'call':'calls'}</summary>
             {m.trace.map((tool,j)=><div key={j}>{labels[tool]} · {tool}</div>)}</details>}
-          {latest && !busy && m.reply && m.question &&
+          {latest && !busy && !m.failed && m.reply && m.question &&
             <button onClick={playing?silence:listen}>{playing?<Square size={15}/>:<Volume2 size={15}/>}{playing?'Stop audio':'Listen'}</button>}
         </div>
       </div>
@@ -295,7 +309,7 @@ export default function Chat({token,initialCart,historyRows,onHistory,defaultBud
     <div ref={bottom} className="anchor"/>
     <div className="dock">
       {error && <p role="alert">{error}</p>}
-      <div role="status">{status==='sending'?(lastTool?labels[lastTool]:'Reading your request…'):
+      <div role="status">{status==='clearing'?'Clearing chat…':status==='sending'?(lastTool?labels[lastTool]:'Reading your request…'):
         recording?'Listening… Tap stop when finished.':status==='transcribing'?'Transcribing…':
         status==='requesting'?'Waiting for microphone…':spoken?'Review your transcript before sending.':''}</div>
       <form onSubmit={event=>{event.preventDefault();void send(draft.trim())}} className="composer">

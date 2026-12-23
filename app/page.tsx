@@ -15,7 +15,7 @@ const allergies = ['peanut','tree_nut','soy','egg','dairy','gluten','shellfish']
 type Preferences={city:string,address:string,diet:string,budget:number,allergens:string[]}
 async function request(path:string, token:string, body?:object, method='POST') {
   const response = await fetch('/commerce/'+path, {
-    method, headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
+    method, cache:'no-store', headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
     body:body ? JSON.stringify(body) : undefined
   })
   if(!response.ok){
@@ -30,6 +30,7 @@ export default function Page() {
   const [mode,setMode] = useState<'login'|'register'|'verify'|'profile'|'chat'>('login')
   const [show,setShow] = useState(false)
   const [busy,setBusy] = useState(true)
+  const [restoring,setRestoring] = useState(true)
   const [error,setError] = useState('')
   const [email,setEmail] = useState('')
   const login = mode === 'login'
@@ -88,11 +89,11 @@ export default function Page() {
   useEffect(()=>{
     let active = true
     const saved=demoEnabled && sessionStorage.getItem('twiggy-demo')
-    if(saved){void openDemo(saved);return}
+    if(saved){void openDemo(saved).finally(()=>setRestoring(false));return}
     auth.getSession({}).then(async result=>{
       if(active && result.data?.user) await connect()
     }).catch(()=>setError('Could not restore your session. Please sign in.'))
-      .finally(()=>setBusy(false))
+      .finally(()=>{if(active){setBusy(false);setRestoring(false)}})
     return ()=>{ active=false }
   },[])
 
@@ -108,6 +109,7 @@ export default function Page() {
         if(result.error) throw Error('Sign-out failed. Please try again.')
       }
       setToken(''); setCart(undefined); setProfile(undefined);setHistoryRows([]);setMode('login'); setEmail(''); setError('')
+      setEditing(false);setChatBusy(false);setShow(false)
     } catch {setError('Sign-out failed. Please try again.')}
     finally {setBusy(false)}
   }
@@ -157,6 +159,7 @@ export default function Page() {
   }
 
   const brand = <div className="brand"><span><Soup size={26}/></span>Twiggy <em>Genie</em></div>
+  if(restoring) return <main className="restoring">{brand}<p role="status">Checking your session…</p></main>
   if(mode==='chat') return <main className="workspace">
     <header>{brand}<span><MapPin size={16}/>{city}</span>
       {!invite&&<button disabled={busy||chatBusy} onClick={async()=>{
