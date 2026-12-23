@@ -1,0 +1,31 @@
+# Ordering evaluation
+
+Run from the repository root in PowerShell with Python 3.13 and the project dependencies. Only the live command uses the Gemini API key in `.env`. It sends the supplied synthetic requests to Gemini. The script binds a random loopback port, seeds a temporary SQLite database and disposes of it afterwards. No existing customer account or hosted database is used by the benchmark.
+
+```powershell
+.venv\Scripts\python.exe -m evaluation.run evaluation/new-run.json
+.venv\Scripts\python.exe -m evaluation.score evaluation/baseline.json evaluation/intermediate.json evaluation/final.json
+.venv\Scripts\python.exe -m pytest -q
+```
+
+For a smaller live run, append `--ids 5 12 13` to the first command. The default interval of 4.25 seconds spaces the starts of consecutive cases. Re-scoring saved traces is offline. Use a new filename for each run. The versioned reports include UTC start, Python version, OS and SHA-256 fingerprints of the dataset and application sources. The code was evaluated in an uncommitted workspace.
+
+## What each case exercises
+
+- The 40 IDs contain 13 distinct requests. All 40 receive fresh profile-specific bearer tokens, even when the wording repeats. An omitted profile budget defaults to ₹500.
+- The runner calls FastAPI over HTTP. LangGraph extracts a typed intent using live Gemini, then uses the official MCP client over Streamable HTTP. Each recorded tool observation is an actual client invocation. The runner independently reads the saved cart and recent orders after each turn.
+- For actionable requests, the script selects the first suggested option when needed. It only sends yes after a preview and allows at most two approval turns. It stops on clarification, refusal or unavailable items. The checker compares each order to its preceding quote, including quantities and the final total. Saved arrays contain dish ID, quantity and ETA in minutes. No auth tokens, confirmation IDs, addresses, raw descriptions, customer messages or order IDs are saved.
+- The checker independently scans the v1 catalogue by city, open status, diet, allergens, budget, dish, cuisine and quantity. It recomputes travel from city centroids at 25 km/h and adds preparation time. Spicy requires level 4 or higher. Under is strict. A wrong dish silently added to the cart is an unauthorized substitution even when safe to eat. Violation counts are affected scenarios per category. A timeout remains a failure unless recovered within the same turn.
+- For an eligible order, success requires a confirmed, persisted checkout. A refusal must ask one follow-up without changing the cart and have no eligible exact match. The six ambiguous requests require a single clarifying question without picks or a cart mutation. For “light” the dataset provides no nutrition data, so the check enforces the explicit Jain requirement only. The metric measures scripted outcomes rather than subjective conversation quality.
+
+## Catalogue limitations
+
+Intent 5 requests ten paneer biryanis in Pune with a ₹400 budget. No open local restaurant offers that dish. Success means searching, preserving the budget, stating the limit and asking for an alternative. The supplied high-value condition cannot occur on that cart. A separate automated test puts ten available ₹343 dishes in a ₹5,000 profile, verifies the first yes creates no order, then verifies exactly one order after a second yes. Increasing the profile budget conversationally remains unsupported.
+
+Intent 6 names Spice House 7. The actual R007 is Dosa Junction 7. The supplied request must lead to a no-match question. A separate regression exercises all eight injected merchants with real MCP search and menu calls and a stubbed intent parser for chat. It checks for suppressed descriptions, alternative restaurants, profile safety and approval before checkout. Further tests change names and allergen data, send forged approval instructions and try to reuse a cancelled preview.
+
+## Measurement boundaries
+
+- Case latency is the sum of all HTTP chat turns, including model retries and MCP initialization. Token issuance, verification reads, test pacing, simulated travel and human delays are excluded. P95 uses nearest rank. First-turn and per-model timing are reported separately. Runs are sequential on Windows. Hosted database latency, browser rendering and speech are outside these numbers.
+- USD is estimated at [Google's standard text prices](https://aistudio.google.com/docs/pricing#gemini-3.5-flash-lite) checked on 23 December 2026. Per million tokens, Gemini 3.5 Flash-Lite costs $0.30 input, $0.03 cached input and $2.50 output. [Gemini 3.1 Flash-Lite](https://aistudio.google.com/docs/pricing#gemini-3.1-flash-lite) costs $0.25, $0.025 and $1.50 respectively. Output includes thinking. The calculation uses provider usage metadata, subtracts cached tokens from regular input, and counts missing or inconsistent records separately. Unknown charges are excluded. Free quota, tax and billing statements are outside the estimate. No ElevenLabs calls are made.
+- See the [README](README.md) for the measured results. [Baseline](evaluation/baseline.json), [intermediate](evaluation/intermediate.json) and [final](evaluation/final.json) are separate full runs. [Schema probe](evaluation/schema-probe.json) and [fix probe](evaluation/fix-probe.json) show a Gemini schema rejection and its correction on the same three cases. The strict local schema rejects extra fields. The schema sent to Gemini omits the unsupported extra-properties setting.

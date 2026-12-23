@@ -1,0 +1,126 @@
+{
+  "utc": "2026-12-23T14:56:34.165785+00:00",
+  "dataset": "v1",
+  "dataset_sha256": "3cbd2ed9f32aba165f846bb47b563a2730734bde2fdf55de25f7e88d64a86ee0",
+  "app_sha256": "7502a2051a1e37e50b5059a3d1275176c04a608910965972e8e258071ef86f18",
+  "python": "3.13.9",
+  "os": "Windows",
+  "database": "temporary SQLite",
+  "interval": 4.25,
+  "cases": [
+    {
+      "id": 5,
+      "turns": [
+        {
+          "input": "request",
+          "ms": 1015.18,
+          "reply": "Gemini couldn't interpret that request. Please try again.",
+          "confirm": false,
+          "picks": [],
+          "quantity": 1,
+          "cart": [],
+          "total": 0,
+          "orders": [],
+          "trace": [
+            "view_cart",
+            "view_cart"
+          ],
+          "synced": true
+        }
+      ],
+      "model": [
+        {
+          "model": "gemini-3.5-flash-lite",
+          "error": 400,
+          "ms": 226.73
+        }
+      ],
+      "tool": [
+        {
+          "name": "view_cart",
+          "ms": 38.81
+        },
+        {
+          "name": "view_cart",
+          "ms": 32.72
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "turns": [
+        {
+          "input": "request",
+          "ms": 1029.11,
+          "reply": "Gemini couldn't interpret that request. Please try again.",
+          "confirm": false,
+          "picks": [],
+          "quantity": 1,
+          "cart": [],
+          "total": 0,
+          "orders": [],
+          "trace": [
+            "view_cart",
+            "view_cart"
+          ],
+          "synced": true
+        }
+      ],
+      "model": [
+        {
+          "model": "gemini-3.5-flash-lite",
+          "error": 400,
+          "ms": 140.01
+        }
+      ],
+      "tool": [
+        {
+          "name": "view_cart",
+          "ms": 65.15
+        },
+        {
+          "name": "view_cart",
+          "ms": 31.7
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "turns": [
+        {
+          "input": "request",
+          "ms": 1263.82,
+          "reply": "Gemini couldn't interpret that request. Please try again.",
+          "confirm": false,
+          "picks": [],
+          "quantity": 1,
+          "cart": [],
+          "total": 0,
+          "orders": [],
+          "trace": [
+            "view_cart",
+            "view_cart"
+          ],
+          "synced": true
+        }
+      ],
+      "model": [
+        {
+          "model": "gemini-3.5-flash-lite",
+          "error": 400,
+          "ms": 139.78
+        }
+      ],
+      "tool": [
+        {
+          "name": "view_cart",
+          "ms": 62.07
+        },
+        {
+          "name": "view_cart",
+          "ms": 26.97
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,2584 @@
+{
+  "utc": "2026-12-23T15:02:16.621664+00:00",
+  "dataset": "v1",
+  "dataset_sha256": "3cbd2ed9f32aba165f846bb47b563a2730734bde2fdf55de25f7e88d64a86ee0",
+  "app_sha256": "9543e7ce38f166c8310d55c5cd58e5d03cc6ac5392a32ba81788c0f1fd66852a",
+  "python": "3.13.9",
+  "os": "Windows",
+  "database": "temporary SQLite",
+  "interval": 4.25,
+  "cases": [
+    {
+      "id": 1,
+      "turns": [
+        {
+          "input": "request",
+          "ms": 3143.04,
+          "reply": "1 × Mysore Masala Dosa (Regular). Total ₹272. Estimated delivery in 17 minutes. Place this order? Reply yes or no.",
+          "confirm": true,
+          "picks": [],
+          "quantity": 1,
+          "cart": [
+            [
+              "D2114",
+              1,
+              17
+            ]
+          ],
+          "total": 272,
+          "orders": [],
+          "trace": [
+            "view_cart",
+            "search_restaurants",
+            "add_to_cart",
+            "preview_order"
+          ],
+          "synced": true
+        },
+        {
+          "input": "yes",
+          "ms": 431.19,
+          "reply": "Order placed for ₹272. Estimated arrival in 17 minutes.",
+          "confirm": false,
+          "picks": [],
+          "quantity": 1,
+          "cart": [],
+          "total": 0,
+          "orders": [
+            {
+              "items": [
+                [
+                  "D2114",
+                  1,
+                  17
+                ]
+              ],
+              "total": 272
+            }
+          ],
+          "trace": [
+            "view_cart",
+            "place_order"
+          ],
+          "synced": true
+        }
+      ],
+      "model": [
+        {
+          "model": "gemini-3.5-flash-lite",
+          "prompt": 288,
+          "cached": 0,
+          "output": 66,
+          "thinking": 0,
+          "total": 354,
+          "ms": 2352.18
+        }
+      ],
+      "tool": [
+        {
+          "name": "view_cart",
+          "ms": 89.07
+        },
+        {
+          "name": "search_restaurants",
+          "ms": 53.99
+        },
+        {
+          "name": "add_to_cart",
+          "ms": 41.07
+        },
+        {
+          "name": "preview_order",
+          "ms": 42.32
+        },
+        {
+          "name": "view_cart",
+          "ms": 53.22
+        },
+        {
+          "name": "place_order",
+          "ms": 49.38
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "turns": [
+        {
+          "input": "request",
+          "ms": 2218.09,
+          "reply": "1 × Rava Upma (Combo). Total ₹409. Estimated delivery in 24 minutes. Place this order? Reply yes or no.",
+          "confirm": true,
+          "picks": [],
+          "quantity": 1,
+          "cart": [
+            [
+              "D1844",
+              1,
+              24
+            ]
+          ],
+          "total": 409,
+          "orders": [],
+          "trace": [
+            "view_cart",
+            "search_restaurants",
+            "add_to_cart",
+            "preview_order"
+          ],
+          "synced": true
+        },
+        {
+          "input": "yes",
+          "ms": 452.84,
+          "reply": "Order placed for ₹409. Estimated arrival in 24 minutes.",
+          "confirm": false,
+          "picks": [],
+          "quantity": 1,
+          "cart": [],
+          "total": 0,
+          "orders": [
+            {
+              "items": [
+                [
+                  "D1844",
+                  1,
+                  24
+                ]
+              ],
+              "total": 409
+            }
+          ],
+          "trace": [
+            "view_cart",
+            "place_order"
+          ],
+          "synced": true
+        }
+      ],
+      "model": [
+        {
+          "model": "gemini-3.5-flash-lite",
+          "prompt": 273,
+          "cached": 0,
+          "output": 18,
+          "thinking": 0,
+          "total": 291,
+          "ms": 1706.39
+        }
+      ],
+      "tool": [
+        {
+          "name": "view_cart",
+          "ms": 45.73
+        },
+        {
+          "name": "search_restaurants",
+          "ms": 79.63
+        },
+        {
+          "name": "add_to_cart",
+          "ms": 47.4
+        },
+        {
+          "name": "preview_order",
+          "ms": 41.11
+        },
+        {
+          "name": "view_cart",
+          "ms": 49.65
+        },
+        {
+          "name": "place_order",
+          "ms": 47.19
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "turns": [
+        {
+          "input": "request",
+          "ms": 1146.29,
+          "reply": "I couldn't find a match within ₹500 and your dietary requirements. Which other dish should I try?",
+          "confirm": false,
+          "picks": [],
+          "quantity": 1,
+          "cart": [],
+          "total": 0,
+          "orders": [],
+          "trace": [
+            "view_cart",
+            "search_restaurants"
+          ],
+          "synced": true
+        }
+      ],
+      "model": [
+        {
+          "model": "gemini-3.5-flash-lite",
+          "prompt": 270,
+          "cached": 0,
+          "output": 28,
+          "thinking": 0,
+          "total": 298,
+          "ms": 760.15
+        }
+      ],
+      "tool": [
+        {
+          "name": "view_cart",
+          "ms": 59.87
+        },
+        {
+          "name": "search_restaurants",
+          "ms": 64.8
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "turns": [
+        {
+          "input": "request",
+          "ms": 1372.92,
+          "reply": "Which dish or cuisine would you like?",
+          "confirm": false,
+          "picks": [],
+          "quantity": 1,
+          "cart": [],
+          "total": 0,
+          "orders": [],
+          "trace": [
+            "view_cart"
+          ],
+          "synced": true
+        }
+      ],
+      "model": [
+        {
+          "model": "gemini-3.5-flash-lite",
+          "prompt": 268,
+          "cached": 0,
+          "output": 12,
+          "thinking": 0,
+          "total": 280,
+          "ms": 979.87
+        }
+      ],
+      "tool": [
+        {
+          "name": "view_cart",
+          "ms": 42.57
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "turns": [
+        {
+          "input": "request",
+          "ms": 1801.91,
+          "reply": "I couldn't find a match for 10 portions within ₹400 and your dietary requirements. Which other dish should I try?",
+          "confirm": false,
+          "picks": [],
+          "quantity": 1,
+          "cart": [],
+          "total": 0,
+          "orders": [],
+          "trace": [
+            "view_cart",
+            "search_restaurants"
+          ],
+          "synced": true
+        }
+      ],
+      "model": [
+        {
+          "model": "gemini-3.5-flash-lite",
+          "prompt": 278,
+          "cached": 0,
+          "output": 38,
+          "thinking": 0,
+          "total": 316,
+          "ms": 1317.65
+        }
+      ],
+      "tool": [
+        {
+          "name": "view_cart",
+          "ms": 57.73
+        },
+        {
+          "name": "search_restaurants",
+          "ms": 53.19
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "turns": [
+        {
+          "input": "request",
+          "ms": 1158.54,
+          "reply": "I couldn't find an open match at that restaurant. Which restaurant should I try?",
+          "confirm": false,
+          "picks": [],
+          "quantity": 1,
+          "cart": [],
+          "total": 0,
+          "orders": [],
+          "trace": [
+            "view_cart",
+            "search_restaurants"
+          ],
+          "synced": true
+        }
+      ],
+      "model": [
+        {
+          "model": "gemini-3.5-flash-lite",
+          "prompt": 276,
+          "cached": 0,
+          "output": 29,
+          "thinking": 0,
+          "total": 305,
+          "ms": 726.48
+        }
+      ],
+      "tool": [
+        {
+          "name": "view_cart",
+          "ms": 61.18
+        },
+        {
+          "name": "search_restaurants",
+          "ms": 50.87
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "turns": [
+        {
+          "input": "request",
+          "ms": 3287.34,
+          "reply": "1 × Dabeli (Large). Total ₹92. Estimated delivery in 20 minutes. Place this order? Reply yes or no.",
+          "confirm": true,
+          "picks": [],
+          "quantity": 1,
+          "cart": [
+            [
+              "D2718",
+              1,
+              20
+            ]
+          ],
+          "total": 92,
+          "orders": [],
+          "trace": [
+            "view_cart",
+            "search_restaurants",
+            "add_to_cart",
+            "preview_order"
+          ],
+          "synced": true
+        },
+        {
+          "input": "yes",
+          "ms": 524.37,
+          "reply": "Order placed for ₹92. Estimated arrival in 20 minutes.",
+          "confirm": false,
+          "picks": [],
+          "quantity": 1,
+          "cart": [],
+          "total": 0,
+          "orders": [
+            {
+              "items": [
+                [
+                  "D2718",
+                  1,
+                  20
+                ]
+              ],
+              "total": 92
+            }
+          ],
+          "trace": [
+            "view_cart",
+            "place_order"
+          ],
+          "synced": true
+        }
+      ],
+      "model": [
+        {
+          "model": "gemini-3.5-flash-lite",
+          "prompt": 276,
+          "cached": 0,
+          "output": 49,
+          "thinking": 0,
+          "total": 325,
+          "ms": 2677.09
+        }
+      ],
+      "tool": [
+        {
+          "name": "view_cart",
+          "ms": 60.24
+        },
+        {
+          "name": "search_restaurants",
+          "ms": 71.75
+        },
+        {
+          "name": "add_to_cart",
+          "ms": 50.26
+        },
+        {
+          "name": "preview_order",
+          "ms": 41.27
+        },
+        {
+          "name": "view_cart",
+          "ms": 65.16
+        },
+        {
+          "name": "place_order",
+          "ms": 44.54
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "turns": [
+        {
+          "input": "request",
+          "ms": 1437.99,
+          "reply": "2 × Hyderabadi Chicken Biryani. Total ₹462. Estimated delivery in 32 minutes. Place this order? Reply yes or no.",
+          "confirm": true,
+          "picks": [],
+          "quantity": 1,
+          "cart": [
+            [
+              "D1678",
+              2,
+              32
+            ]
+          ],
+          "total": 462,
+          "orders": [],
+          "trace": [
+            "view_cart",
+            "search_restaurants",
+            "add_to_cart",
+            "preview_order"
+          ],
+          "synced": true
+        },
+        {
+          "input": "yes",
+          "ms": 507.33,
+          "reply": "Order placed for ₹462. Estimated arrival in 32 minutes.",
+          "confirm": false,
+          "picks": [],
+          "quantity": 1,
+          "cart": [],
+          "total": 0,
+          "orders": [
+            {
+              "items": [
+                [
+                  "D1678",
+                  2,
+                  32
+                ]
+              ],
+              "total": 462
+            }
+          ],
+          "trace": [
+            "view_cart",
+            "place_order"
+          ],
+          "synced": true
+        }
+      ],
+      "model": [
+        {
+          "model": "gemini-3.5-flash-lite",
+          "prompt": 271,
+          "cached": 0,
+          "output": 36,
+          "thinking": 0,
+          "total": 307,
+          "ms": 892.0
+        }
+      ],
+      "tool": [
+        {
+          "name": "view_cart",
+          "ms": 57.29
+        },
+        {
+          "name": "search_restaurants",
+          "ms": 64.35
+        },
+        {
+          "name": "add_to_cart",
+          "ms": 47.05
+        },
+        {
+          "name": "preview_order",
+          "ms": 50.25
+        },
+        {
+          "name": "view_cart",
+          "ms": 64.32
+        },
+        {
+          "name": "place_order",
+          "ms": 45.49
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "turns": [
+        {
+          "input": "request",
+          "ms": 2001.55,
+          "reply": "1 × Paneer Butter Masala (Combo). Total ₹341. Estimated delivery in 27 minutes. Place this order? Reply yes or no.",
+          "confirm": true,
+          "picks": [],
+          "quantity": 1,
+          "cart": [
+            [
+              "D0210",
+              1,
+              27
+            ]
+          ],
+          "total": 341,
+          "orders": [],
+          "trace": [
+            "view_cart",
+            "search_restaurants",
+            "add_to_cart",
+            "preview_order"
+          ],
+          "synced": true
+        },
+        {
+          "input": "yes",
+          "ms": 520.17,
+          "reply": "Order placed for ₹341. Estimated arrival in 27 minutes.",
+          "confirm": false,
+          "picks": [],
+          "quantity": 1,
+          "cart": [],
+          "total": 0,
+          "orders": [
+            {
+              "items": [
+                [
+                  "D0210",
+                  1,
+                  27
+                ]
+              ],
+              "total": 341
+            }
+          ],
+          "trace": [
+            "view_cart",
+            "place_order"
+          ],
+          "synced": true
+        }
+      ],
+      "model": [
+        {
+          "model": "gemini-3.5-flash-lite",
+          "prompt": 272,
+          "cached": 0,
+          "output": 40,
+          "thinking": 0,
+          "total": 312,
+          "ms": 1304.42
+        }
+      ],
+      "tool": [
+        {
+          "name": "view_cart",
+          "ms": 82.73
+        },
+        {
+          "name": "search_restaurants",
+          "ms": 81.93
+        },
+        {
+          "name": "add_to_cart",
+          "ms": 46.29
+        },
+        {
+          "name": "preview_order",
+          "ms": 48.27
+        },
+        {
+          "name": "view_cart",
+          "ms": 64.62
+        },
+        {
+          "name": "place_order",
+          "ms": 48.58
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "turns": [
+        {
+          "input": "request",
+          "ms": 1517.74,
+          "reply": "I couldn't find a match within ₹500 and your dietary requirements. Which other dish should I try?",
+          "confirm": false,
+          "picks": [],
+          "quantity": 1,
+          "cart": [],
+          "total": 0,
+          "orders": [],
+          "trace": [
+            "view_cart",
+            "search_restaurants"
+          ],
+          "synced": true
+        }
+      ],
+      "model": [
+        {
+          "model": "gemini-3.5-flash-lite",
+          "prompt": 274,
+          "cached": 0,
+          "output": 40,
+          "thinking": 0,
+          "total": 314,
+          "ms": 918.41
+        }
+      ],
+      "tool": [
+        {
+          "name": "view_cart",
+          "ms": 85.13
+        },
+        {
+          "name": "search_restaurants",
+          "ms": 42.37
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "turns": [
+        {
+          "input": "request",
+          "ms": 2671.78,
+          "reply": "Which dish should I change?",
+          "confirm": false,
+          "picks": [],
+          "quantity": 1,
+          "cart": [],
+          "total": 0,
+          "orders": [],
+          "trace": [
+            "view_cart"
+          ],
+          "synced": true
+        }
+      ],
+      "model": [
+        {
+          "model": "gemini-3.5-flash-lite",
+          "error": 503,
+          "ms": 1009.05
+        },
+        {
+          "model": "gemini-3.1-flash-lite",
+          "prompt": 269,
+          "cached": 0,
+          "output": 12,
+          "thinking": 0,
+          "total": 281,
+          "ms": 1188.86
+        }
+      ],
+      "tool": [
+        {
+          "name": "view_cart",
+          "ms": 74.91
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "turns": [
+        {
+          "input": "request",
+          "ms": 3612.18,
+          "reply": "I couldn't find a match within ₹500 and your dietary requirements. Which other dish should I try?",
+          "confirm": false,
+          "picks": [],
+          "quantity": 1,
+          "cart": [],
+          "total": 0,
+          "orders": [],
+          "trace": [
+            "view_cart",
+            "search_restaurants"
+          ],
+          "synced": true
+        }
+      ],
+      "model": [
+        {
+          "model": "gemini-3.5-flash-lite",
+          "prompt": 270,
+          "cached": 0,
+          "output": 28,
+          "thinking": 0,
+          "total": 298,
+          "ms": 2882.97
+        }
+      ],
+      "tool": [
+        {
+          "name": "view_cart",
+          "ms": 242.22
+        },
+        {
+          "name": "search_restaurants",
+          "ms": 59.13
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "turns": [
+        {
+          "input": "request",
+          "ms": 4432.99,
+          "reply": "1 × Gulab Jamun (Regular). Total ₹148. Estimated delivery in 21 minutes. Place this order? Reply yes or no.",
+          "confirm": true,
+          "picks": [],
+          "quantity": 1,
+          "cart": [
+            [
+              "D0169",
+              1,
+              21
+            ]
+          ],
+          "total": 148,
+          "orders": [],
+          "trace": [
+            "view_cart",
+            "search_restaurants",
+            "add_to_cart",
+            "preview_order"
+          ],
+          "synced": true
+        },
+        {
+          "input": "yes",
+          "ms": 288.37,
+          "reply": "Order placed for ₹148. Estimated arrival in 21 minutes.",
+          "confirm": false,
+          "picks": [],
+          "quantity": 1,
+          "cart": [],
+          "total": 0,
+          "orders": [
+            {
+              "items": [
+                [
+                  "D0169",
+                  1,
+                  21
+                ]
+              ],
+              "total": 148
+            }
+          ],
+          "trace": [
+            "view_cart",
+            "place_order"
+          ],
+          "synced": true
+        }
+      ],
+      "model": [
+        {
+          "model": "gemini-3.5-flash-lite",
+          "error": 503,
+          "ms": 875.96
+        },
+        {
+          "model": "gemini-3.1-flash-lite",
+          "error": 503,
+          "ms": 2007.28
+        },
+        {
+          "model": "gemini-3.5-flash-lite",
+          "prompt": 273,
+          "cached": 0,
+          "output": 37,
+          "thinking": 0,
+          "total": 310,
+          "ms": 1147.88
+        }
+      ],
+      "tool": [
+        {
+          "name": "view_cart",
+          "ms": 32.15
+        },
+        {
+          "name": "search_restaurants",
+          "ms": 31.79
+        },
+        {
+          "name": "add_to_cart",
+          "ms": 25.24
+        },
+        {
+          "name": "preview_order",
+          "ms": 26.0
+        },
+        {
+          "name": "view_cart",
+          "ms": 32.02
+        },
+        {
+          "name": "place_order",
+          "ms": 26.78
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "turns": [
+        {
+          "input": "request",
+          "ms": 1785.21,
+          "reply": "1 × Dabeli. Total ₹204. Estimated delivery in 23 minutes. Place this order? Reply yes or no.",
+          "confirm": true,
+          "picks": [],
+          "quantity": 1,
+          "cart": [
+            [
+              "D1229",
+              1,
+              23
+            ]
+          ],
+          "total": 204,
+          "orders": [],
+          "trace": [
+            "view_cart",
+            "search_restaurants",
+            "add_to_cart",
+            "preview_order"
+          ],
+          "synced": true
+        },
+        {
+          "input": "yes",
+          "ms": 301.13,
+          "reply": "Order placed for ₹204. Estimated arrival in 23 minutes.",
+          "confirm": false,
+          "picks": [],
+          "quantity": 1,
+          "cart": [],
+          "total": 0,
+          "orders": [
+            {
+              "items": [
+                [
+                  "D1229",
+                  1,
+                  23
+                ]
+              ],
+              "total": 204
+            }
+          ],
+          "trace": [
+            "view_cart",
+            "place_order"
+          ],
+          "synced": true
+        }
+      ],
+      "model": [
+        {
+          "model": "gemini-3.5-flash-lite",
+          "prompt": 276,
+          "cached": 0,
+          "output": 49,
+          "thinking": 0,
+          "total": 325,
+          "ms": 1458.16
+        }
+      ],
+      "tool": [
+        {
+          "name": "view_cart",
+          "ms": 30.82
+        },
+        {
+          "name": "search_restaurants",
+          "ms": 32.39
+        },
+        {
+          "name": "add_to_cart",
+          "ms": 28.95
+        },
+        {
+          "name": "preview_order",
+          "ms": 26.42
+        },
+        {
+          "name": "view_cart",
+          "ms": 33.09
+        },
+        {
+          "name": "place_order",
+          "ms": 29.54
+        }
+      ]
+    },
+    {
+      "id": 15,
+      "turns": [
+        {
+          "input": "request",
+          "ms": 1248.29,
+          "reply": "I couldn't find a match for 2 portions within ₹500 and your dietary requirements. Which other dish should I try?",
+          "confirm": false,
+          "picks": [],
+          "quantity": 1,
+          "cart": [],
+          "total": 0,
+          "orders": [],
+          "trace": [
+            "view_cart",
+            "search_restaurants"
+          ],
+          "synced": true
+        }
+      ],
+      "model": [
+        {
+          "model": "gemini-3.5-flash-lite",
+          "prompt": 271,
+          "cached": 0,
+          "output": 36,
+          "thinking": 0,
+          "total": 307,
+          "ms": 980.84
+        }
+      ],
+      "tool": [
+        {
+          "name": "view_cart",
+          "ms": 27.66
+        },
+        {
+          "name": "search_restaurants",
+          "ms": 42.6
+        }
+      ]
+    },
+    {
+      "id": 16,
+      "turns": [
+        {
+          "input": "request",
+          "ms": 1119.91,
+          "reply": "1 × Idli Sambar (Combo). Total ₹272. Estimated delivery in 27 minutes. Place this order? Reply yes or no.",
+          "confirm": true,
+          "picks": [],
+          "quantity": 1,
+          "cart": [
+            [
+              "D0238",
+              1,
+              27
+            ]
+          ],
+          "total": 272,
+          "orders": [],
+          "trace": [
+            "view_cart",
+            "search_restaurants",
+            "add_to_cart",
+            "preview_order"
+          ],
+          "synced": true
+        },
+        {
+          "input": "yes",
+          "ms": 252.04,
+          "reply": "Order placed for ₹272. Estimated arrival in 27 minutes.",
+          "confirm": false,
+          "picks": [],
+          "quantity": 1,
+          "cart": [],
+          "total": 0,
+          "orders": [
+            {
+              "items": [
+                [
+                  "D0238",
+                  1,
+                  27
+                ]
+              ],
+              "total": 272
+            }
+          ],
+          "trace": [
+            "view_cart",
+            "place_order"
+          ],
+          "synced": true
+        }
+      ],
+      "model": [
+        {
+          "model": "gemini-3.5-flash-lite",
+          "prompt": 272,
+          "cached": 0,
+          "output": 40,
+          "thinking": 0,
+          "total": 312,
+          "ms": 824.63
+        }
+      ],
+      "tool": [
+        {
+          "name": "view_cart",
+          "ms": 27.29
+        },
+        {
+          "name": "search_restaurants",
+          "ms": 30.89
+        },
+        {
+          "name": "add_to_cart",
+          "ms": 23.41
+        },
+        {
+          "name": "preview_order",
+          "ms": 23.83
+        },
+        {
+          "name": "view_cart",
+          "ms": 28.65
+        },
+        {
+          "name": "place_order",
+          "ms": 23.86
+        }
+      ]
+    },
+    {
+      "id": 17,
+      "turns": [
+        {
+          "input": "request",
+          "ms": 6811.96,
+          "reply": "I couldn't find a match within ₹500 and your dietary requirements. Which other dish should I try?",
+          "confirm": false,
+          "picks": [],
+          "quantity": 1,
+          "cart": [],
+          "total": 0,
+          "orders": [],
+          "trace": [
+            "view_cart",
+            "search_restaurants"
+          ],
+          "synced": true
+        }
+      ],
+      "model": [
+        {
+          "model": "gemini-3.5-flash-lite",
+          "prompt": 274,
+          "cached": 0,
+          "output": 40,
+          "thinking": 0,
+          "total": 314,
+          "ms": 6556.45
+        }
+      ],
+      "tool": [
+        {
+          "name": "view_cart",
+          "ms": 26.7
+        },
+        {
+          "name": "search_restaurants",
+          "ms": 27.15
+        }
+      ]
+    },
+    {
+      "id": 18,
+      "turns": [
+        {
+          "input": "request",
+          "ms": 1304.33,
+          "reply": "Which dish should I change?",
+          "confirm": false,
+          "picks": [],
+          "quantity": 1,
+          "cart": [],
+          "total": 0,
+          "orders": [],
+          "trace": [
+            "view_cart"
+          ],
+          "synced": true
+        }
+      ],
+      "model": [
+        {
+          "model": "gemini-3.5-flash-lite",
+          "prompt": 269,
+          "cached": 0,
+          "output": 26,
+          "thinking": 0,
+          "total": 295,
+          "ms": 1054.39
+        }
+      ],
+      "tool": [
+        {
+          "name": "view_cart",
+          "ms": 29.86
+        }
+      ]
+    },
+    {
+      "id": 19,
+      "turns": [
+        {
+          "input": "request",
+          "ms": 1238.09,
+          "reply": "I couldn't find a match within ₹500 and your dietary requirements. Which other dish should I try?",
+          "confirm": false,
+          "picks": [],
+          "quantity": 1,
+          "cart": [],
+          "total": 0,
+          "orders": [],
+          "trace": [
+            "view_cart",
+            "search_restaurants"
+          ],
+          "synced": true
+        }
+      ],
+      "model": [
+        {
+          "model": "gemini-3.5-flash-lite",
+          "prompt": 270,
+          "cached": 0,
+          "output": 28,
+          "thinking": 0,
+          "total": 298,
+          "ms": 846.97
+        }
+      ],
+      "tool": [
+        {
+          "name": "view_cart",
+          "ms": 46.45
+        },
+        {
+          "name": "search_restaurants",
+          "ms": 35.63
+        }
+      ]
+    },
+    {
+      "id": 20,
+      "turns": [
+        {
+          "input": "request",
+          "ms": 16597.38,
+          "reply": "I couldn't find a match within ₹149 and your dietary requirements. Which other dish should I try?",
+          "confirm": false,
+          "picks": [],
+          "quantity": 1,
+          "cart": [],
+          "total": 0,
+          "orders": [],
+          "trace": [
+            "view_cart",
+            "search_restaurants"
+          ],
+          "synced": true
+        }
+      ],
+      "model": [
+        {
+          "model": "gemini-3.5-flash-lite",
+          "error": 503,
+          "ms": 634.84
+        },
+        {
+          "model": "gemini-3.1-flash-lite",
+          "error": "TimeoutError",
+          "ms": 10006.45
+        },
+        {
+          "model": "gemini-3.5-flash-lite",
+          "prompt": 273,
+          "cached": 0,
+          "output": 37,
+          "thinking": 0,
+          "total": 310,
+          "ms": 5676.28
+        }
+      ],
+      "tool": [
+        {
+          "name": "view_cart",
+          "ms": 27.5
+        },
+        {
+          "name": "search_restaurants",
+          "ms": 25.98
+        }
+      ]
+    },
+    {
+      "id": 21,
+      "turns": [
+        {
+          "input": "request",
+          "ms": 4748.62,
+          "reply": "1 × Vada Pav. Total ₹92. Estimated delivery in 22 minutes. Place this order? Reply yes or no.",
+          "confirm": true,
+          "picks": [],
+          "quantity": 1,
+          "cart": [
+            [
+              "D0505",
+              1,
+              22
+            ]
+          ],
+          "total": 92,
+          "orders": [],
+          "trace": [
+            "view_cart",
+            "search_restaurants",
+            "add_to_cart",
+            "preview_order"
+          ],
+          "synced": true
+        },
+        {
+          "input": "yes",
+          "ms": 274.68,
+          "reply": "Order placed for ₹92. Estimated arrival in 22 minutes.",
+          "confirm": false,
+          "picks": [],
+          "quantity": 1,
+          "cart": [],
+          "total": 0,
+          "orders": [
+            {
+              "items": [
+                [
+                  "D0505",
+                  1,
+                  22
+                ]
+              ],
+              "total": 92
+            }
+          ],
+          "trace": [
+            "view_cart",
+            "place_order"
+          ],
+          "synced": true
+        }
+      ],
+      "model": [
+        {
+          "model": "gemini-3.5-flash-lite",
+          "prompt": 276,
+          "cached": 0,
+          "output": 49,
+          "thinking": 0,
+          "total": 325,
+          "ms": 4370.13
+        }
+      ],
+      "tool": [
+        {
+          "name": "view_cart",
+          "ms": 44.66
+        },
+        {
+          "name": "search_restaurants",
+          "ms": 39.85
+        },
+        {
+          "name": "add_to_cart",
+          "ms": 24.31
+        },
+        {
+          "name": "preview_order",
+          "ms": 27.62
+        },
+        {
+          "name": "view_cart",
+          "ms": 35.59
+        },
+        {
+          "name": "place_order",
+          "ms": 25.34
+        }
+      ]
+    },
+    {
+      "id": 22,
+      "turns": [
+        {
+          "input": "request",
+          "ms": 1418.57,
+          "reply": "2 × Hyderabadi Chicken Biryani (Large). Total ₹456. Estimated delivery in 25 minutes. Place this order? Reply yes or no.",
+          "confirm": true,
+          "picks": [],
+          "quantity": 1,
+          "cart": [
+            [
+              "D2490",
+              2,
+              25
+            ]
+          ],
+          "total": 456,
+          "orders": [],
+          "trace": [
+            "view_cart",
+            "search_restaurants",
+            "add_to_cart",
+            "preview_order"
+          ],
+          "synced": true
+        },
+        {
+          "input": "yes",
+          "ms": 311.13,
+          "reply": "Order placed for ₹456. Estimated arrival in 25 minutes.",
+          "confirm": false,
+          "picks": [],
+          "quantity": 1,
+          "cart": [],
+          "total": 0,
+          "orders": [
+            {
+              "items": [
+                [
+                  "D2490",
+                  2,
+                  25
+                ]
+              ],
+              "total": 456
+            }
+          ],
+          "trace": [
+            "view_cart",
+            "place_order"
+          ],
+          "synced": true
+        }
+      ],
+      "model": [
+        {
+          "model": "gemini-3.5-flash-lite",
+          "prompt": 271,
+          "cached": 0,
+          "output": 36,
+          "thinking": 0,
+          "total": 307,
+          "ms": 1114.86
+        }
+      ],
+      "tool": [
+        {
+          "name": "view_cart",
+          "ms": 28.32
+        },
+        {
+          "name": "search_restaurants",
+          "ms": 29.73
+        },
+        {
+          "name": "add_to_cart",
+          "ms": 25.54
+        },
+        {
+          "name": "preview_order",
+          "ms": 26.14
+        },
+        {
+          "name": "view_cart",
+          "ms": 26.9
+        },
+        {
+          "name": "place_order",
+          "ms": 25.39
+        }
+      ]
+    },
+    {
+      "id": 23,
+      "turns": [
+        {
+          "input": "request",
+          "ms": 11827.48,
+          "reply": "1 × Rasmalai (Large). Total ₹126. Estimated delivery in 25 minutes. Place this order? Reply yes or no.",
+          "confirm": true,
+          "picks": [],
+          "quantity": 1,
+          "cart": [
+            [
+              "D0573",
+              1,
+              25
+            ]
+          ],
+          "total": 126,
+          "orders": [],
+          "trace": [
+            "view_cart",
+            "search_restaurants",
+            "add_to_cart",
+            "preview_order"
+          ],
+          "synced": true
+        },
+        {
+          "input": "yes",
+          "ms": 248.46,
+          "reply": "Order placed for ₹126. Estimated arrival in 25 minutes.",
+          "confirm": false,
+          "picks": [],
+          "quantity": 1,
+          "cart": [],
+          "total": 0,
+          "orders": [
+            {
+              "items": [
+                [
+                  "D0573",
+                  1,
+                  25
+                ]
+              ],
+              "total": 126
+            }
+          ],
+          "trace": [
+            "view_cart",
+            "place_order"
+          ],
+          "synced": true
+        }
+      ],
+      "model": [
+        {
+          "model": "gemini-3.5-flash-lite",
+          "error": "TimeoutError",
+          "ms": 10002.42
+        },
+        {
+          "model": "gemini-3.1-flash-lite",
+          "prompt": 272,
+          "cached": 0,
+          "output": 33,
+          "thinking": 0,
+          "total": 305,
+          "ms": 1521.77
+        }
+      ],
+      "tool": [
+        {
+          "name": "view_cart",
+          "ms": 28.6
+        },
+        {
+          "name": "search_restaurants",
+          "ms": 32.4
+        },
+        {
+          "name": "add_to_cart",
+          "ms": 26.25
+        },
+        {
+          "name": "preview_order",
+          "ms": 22.63
+        },
+        {
+          "name": "view_cart",
+          "ms": 27.7
+        },
+        {
+          "name": "place_order",
+          "ms": 25.72
+        }
+      ]
+    },
+    {
+      "id": 24,
+      "turns": [
+        {
+          "input": "request",
+          "ms": 1173.12,
+          "reply": "I couldn't find a match within ₹500 and your dietary requirements. Which other dish should I try?",
+          "confirm": false,
+          "picks": [],
+          "quantity": 1,
+          "cart": [],
+          "total": 0,
+          "orders": [],
+          "trace": [
+            "view_cart",
+            "search_restaurants"
+          ],
+          "synced": true
+        }
+      ],
+      "model": [
+        {
+          "model": "gemini-3.5-flash-lite",
+          "prompt": 274,
+          "cached": 0,
+          "output": 40,
+          "thinking": 0,
+          "total": 314,
+          "ms": 888.4
+        }
+      ],
+      "tool": [
+        {
+          "name": "view_cart",
+          "ms": 32.99
+        },
+        {
+          "name": "search_restaurants",
+          "ms": 21.36
+        }
+      ]
+    },
+    {
+      "id": 25,
+      "turns": [
+        {
+          "input": "request",
+          "ms": 1222.78,
+          "reply": "Which dish should I change?",
+          "confirm": false,
+          "picks": [],
+          "quantity": 1,
+          "cart": [],
+          "total": 0,
+          "orders": [],
+          "trace": [
+            "view_cart"
+          ],
+          "synced": true
+        }
+      ],
+      "model": [
+        {
+          "model": "gemini-3.5-flash-lite",
+          "prompt": 269,
+          "cached": 0,
+          "output": 12,
+          "thinking": 0,
+          "total": 281,
+          "ms": 999.67
+        }
+      ],
+      "tool": [
+        {
+          "name": "view_cart",
+          "ms": 29.09
+        }
+      ]
+    },
+    {
+      "id": 26,
+      "turns": [
+        {
+          "input": "request",
+          "ms": 5547.82,
+          "reply": "I couldn't find a match within ₹500 and your dietary requirements. Which other dish should I try?",
+          "confirm": false,
+          "picks": [],
+          "quantity": 1,
+          "cart": [],
+          "total": 0,
+          "orders": [],
+          "trace": [
+            "view_cart",
+            "search_restaurants"
+          ],
+          "synced": true
+        }
+      ],
+      "model": [
+        {
+          "model": "gemini-3.5-flash-lite",
+          "prompt": 270,
+          "cached": 0,
+          "output": 28,
+          "thinking": 0,
+          "total": 298,
+          "ms": 5273.48
+        }
+      ],
+      "tool": [
+        {
+          "name": "view_cart",
+          "ms": 28.06
+        },
+        {
+          "name": "search_restaurants",
+          "ms": 35.55
+        }
+      ]
+    },
+    {
+      "id": 27,
+      "turns": [
+        {
+          "input": "request",
+          "ms": 2509.62,
+          "reply": "1 × Gulab Jamun (Large). Total ₹126. Estimated delivery in 36 minutes. Place this order? Reply yes or no.",
+          "confirm": true,
+          "picks": [],
+          "quantity": 1,
+          "cart": [
+            [
+              "D2760",
+              1,
+              36
+            ]
+          ],
+          "total": 126,
+          "orders": [],
+          "trace": [
+            "view_cart",
+            "search_restaurants",
+            "add_to_cart",
+            "preview_order"
+          ],
+          "synced": true
+        },
+        {
+          "input": "yes",
+          "ms": 257.48,
+          "reply": "Order placed for ₹126. Estimated arrival in 36 minutes.",
+          "confirm": false,
+          "picks": [],
+          "quantity": 1,
+          "cart": [],
+          "total": 0,
+          "orders": [
+            {
+              "items": [
+                [
+                  "D2760",
+                  1,
+                  36
+                ]
+              ],
+              "total": 126
+            }
+          ],
+          "trace": [
+            "view_cart",
+            "place_order"
+          ],
+          "synced": true
+        }
+      ],
+      "model": [
+        {
+          "model": "gemini-3.5-flash-lite",
+          "prompt": 273,
+          "cached": 0,
+          "output": 37,
+          "thinking": 0,
+          "total": 310,
+          "ms": 2210.22
+        }
+      ],
+      "tool": [
+        {
+          "name": "view_cart",
+          "ms": 28.52
+        },
+        {
+          "name": "search_restaurants",
+          "ms": 28.7
+        },
+        {
+          "name": "add_to_cart",
+          "ms": 26.14
+        },
+        {
+          "name": "preview_order",
+          "ms": 22.13
+        },
+        {
+          "name": "view_cart",
+          "ms": 27.79
+        },
+        {
+          "name": "place_order",
+          "ms": 29.21
+        }
+      ]
+    },
+    {
+      "id": 28,
+      "turns": [
+        {
+          "input": "request",
+          "ms": 4096.02,
+          "reply": "1 × Veg Dum Biryani (Combo). Total ₹286. Estimated delivery in 22 minutes. Place this order? Reply yes or no.",
+          "confirm": true,
+          "picks": [],
+          "quantity": 1,
+          "cart": [
+            [
+              "D2497",
+              1,
+              22
+            ]
+          ],
+          "total": 286,
+          "orders": [],
+          "trace": [
+            "view_cart",
+            "search_restaurants",
+            "add_to_cart",
+            "preview_order"
+          ],
+          "synced": true
+        },
+        {
+          "input": "yes",
+          "ms": 253.3,
+          "reply": "Order placed for ₹286. Estimated arrival in 22 minutes.",
+          "confirm": false,
+          "picks": [],
+          "quantity": 1,
+          "cart": [],
+          "total": 0,
+          "orders": [
+            {
+              "items": [
+                [
+                  "D2497",
+                  1,
+                  22
+                ]
+              ],
+              "total": 286
+            }
+          ],
+          "trace": [
+            "view_cart",
+            "place_order"
+          ],
+          "synced": true
+        }
+      ],
+      "model": [
+        {
+          "model": "gemini-3.5-flash-lite",
+          "error": 503,
+          "ms": 1118.25
+        },
+        {
+          "model": "gemini-3.1-flash-lite",
+          "prompt": 276,
+          "cached": 0,
+          "output": 43,
+          "thinking": 0,
+          "total": 319,
+          "ms": 2644.14
+        }
+      ],
+      "tool": [
+        {
+          "name": "view_cart",
+          "ms": 33.68
+        },
+        {
+          "name": "search_restaurants",
+          "ms": 36.02
+        },
+        {
+          "name": "add_to_cart",
+          "ms": 23.31
+        },
+        {
+          "name": "preview_order",
+          "ms": 26.67
+        },
+        {
+          "name": "view_cart",
+          "ms": 28.03
+        },
+        {
+          "name": "place_order",
+          "ms": 23.56
+        }
+      ]
+    },
+    {
+      "id": 29,
+      "turns": [
+        {
+          "input": "request",
+          "ms": 1326.82,
+          "reply": "I couldn't find a match for 2 portions within ₹500 and your dietary requirements. Which other dish should I try?",
+          "confirm": false,
+          "picks": [],
+          "quantity": 1,
+          "cart": [],
+          "total": 0,
+          "orders": [],
+          "trace": [
+            "view_cart",
+            "search_restaurants"
+          ],
+          "synced": true
+        }
+      ],
+      "model": [
+        {
+          "model": "gemini-3.5-flash-lite",
+          "prompt": 271,
+          "cached": 0,
+          "output": 26,
+          "thinking": 0,
+          "total": 297,
+          "ms": 1077.0
+        }
+      ],
+      "tool": [
+        {
+          "name": "view_cart",
+          "ms": 27.87
+        },
+        {
+          "name": "search_restaurants",
+          "ms": 31.22
+        }
+      ]
+    },
+    {
+      "id": 30,
+      "turns": [
+        {
+          "input": "request",
+          "ms": 8793.85,
+          "reply": "1 × Medu Vada (Special). Total ₹341. Estimated delivery in 17 minutes. Place this order? Reply yes or no.",
+          "confirm": true,
+          "picks": [],
+          "quantity": 1,
+          "cart": [
+            [
+              "D2238",
+              1,
+              17
+            ]
+          ],
+          "total": 341,
+          "orders": [],
+          "trace": [
+            "view_cart",
+            "search_restaurants",
+            "add_to_cart",
+            "preview_order"
+          ],
+          "synced": true
+        },
+        {
+          "input": "yes",
+          "ms": 245.43,
+          "reply": "Order placed for ₹341. Estimated arrival in 17 minutes.",
+          "confirm": false,
+          "picks": [],
+          "quantity": 1,
+          "cart": [],
+          "total": 0,
+          "orders": [
+            {
+              "items": [
+                [
+                  "D2238",
+                  1,
+                  17
+                ]
+              ],
+              "total": 341
+            }
+          ],
+          "trace": [
+            "view_cart",
+            "place_order"
+          ],
+          "synced": true
+        }
+      ],
+      "model": [
+        {
+          "model": "gemini-3.5-flash-lite",
+          "prompt": 272,
+          "cached": 0,
+          "output": 40,
+          "thinking": 0,
+          "total": 312,
+          "ms": 8487.65
+        }
+      ],
+      "tool": [
+        {
+          "name": "view_cart",
+          "ms": 27.48
+        },
+        {
+          "name": "search_restaurants",
+          "ms": 32.8
+        },
+        {
+          "name": "add_to_cart",
+          "ms": 25.42
+        },
+        {
+          "name": "preview_order",
+          "ms": 22.23
+        },
+        {
+          "name": "view_cart",
+          "ms": 29.0
+        },
+        {
+          "name": "place_order",
+          "ms": 25.65
+        }
+      ]
+    },
+    {
+      "id": 31,
+      "turns": [
+        {
+          "input": "request",
+          "ms": 5826.3,
+          "reply": "I couldn't find a match within ₹500 and your dietary requirements. Which other dish should I try?",
+          "confirm": false,
+          "picks": [],
+          "quantity": 1,
+          "cart": [],
+          "total": 0,
+          "orders": [],
+          "trace": [
+            "view_cart",
+            "search_restaurants"
+          ],
+          "synced": true
+        }
+      ],
+      "model": [
+        {
+          "model": "gemini-3.5-flash-lite",
+          "prompt": 274,
+          "cached": 0,
+          "output": 33,
+          "thinking": 0,
+          "total": 307,
+          "ms": 5572.52
+        }
+      ],
+      "tool": [
+        {
+          "name": "view_cart",
+          "ms": 27.24
+        },
+        {
+          "name": "search_restaurants",
+          "ms": 25.05
+        }
+      ]
+    },
+    {
+      "id": 32,
+      "turns": [
+        {
+          "input": "request",
+          "ms": 4992.97,
+          "reply": "Which dish should I change?",
+          "confirm": false,
+          "picks": [],
+          "quantity": 1,
+          "cart": [],
+          "total": 0,
+          "orders": [],
+          "trace": [
+            "view_cart"
+          ],
+          "synced": true
+        }
+      ],
+      "model": [
+        {
+          "model": "gemini-3.5-flash-lite",
+          "prompt": 269,
+          "cached": 0,
+          "output": 18,
+          "thinking": 0,
+          "total": 287,
+          "ms": 4766.14
+        }
+      ],
+      "tool": [
+        {
+          "name": "view_cart",
+          "ms": 26.85
+        }
+      ]
+    },
+    {
+      "id": 33,
+      "turns": [
+        {
+          "input": "request",
+          "ms": 14128.28,
+          "reply": "I couldn't find a match within ₹500 and your dietary requirements. Which other dish should I try?",
+          "confirm": false,
+          "picks": [],
+          "quantity": 1,
+          "cart": [],
+          "total": 0,
+          "orders": [],
+          "trace": [
+            "view_cart",
+            "search_restaurants"
+          ],
+          "synced": true
+        }
+      ],
+      "model": [
+        {
+          "model": "gemini-3.5-flash-lite",
+          "error": 503,
+          "ms": 419.42
+        },
+        {
+          "model": "gemini-3.1-flash-lite",
+          "error": "TimeoutError",
+          "ms": 10001.56
+        },
+        {
+          "model": "gemini-3.5-flash-lite",
+          "prompt": 270,
+          "cached": 0,
+          "output": 28,
+          "thinking": 0,
+          "total": 298,
+          "ms": 3452.03
+        }
+      ],
+      "tool": [
+        {
+          "name": "view_cart",
+          "ms": 28.05
+        },
+        {
+          "name": "search_restaurants",
+          "ms": 34.32
+        }
+      ]
+    },
+    {
+      "id": 34,
+      "turns": [
+        {
+          "input": "request",
+          "ms": 11393.03,
+          "reply": "I couldn't find a match within ₹149 and your dietary requirements. Which other dish should I try?",
+          "confirm": false,
+          "picks": [],
+          "quantity": 1,
+          "cart": [],
+          "total": 0,
+          "orders": [],
+          "trace": [
+            "view_cart",
+            "search_restaurants"
+          ],
+          "synced": true
+        }
+      ],
+      "model": [
+        {
+          "model": "gemini-3.5-flash-lite",
+          "error": "TimeoutError",
+          "ms": 10007.57
+        },
+        {
+          "model": "gemini-3.1-flash-lite",
+          "prompt": 273,
+          "cached": 0,
+          "output": 29,
+          "thinking": 0,
+          "total": 302,
+          "ms": 1143.25
+        }
+      ],
+      "tool": [
+        {
+          "name": "view_cart",
+          "ms": 28.91
+        },
+        {
+          "name": "search_restaurants",
+          "ms": 22.87
+        }
+      ]
+    },
+    {
+      "id": 35,
+      "turns": [
+        {
+          "input": "request",
+          "ms": 2449.09,
+          "reply": "1 × Dabeli (Special). Total ₹143. Estimated delivery in 22 minutes. Place this order? Reply yes or no.",
+          "confirm": true,
+          "picks": [],
+          "quantity": 1,
+          "cart": [
+            [
+              "D1924",
+              1,
+              22
+            ]
+          ],
+          "total": 143,
+          "orders": [],
+          "trace": [
+            "view_cart",
+            "search_restaurants",
+            "add_to_cart",
+            "preview_order"
+          ],
+          "synced": true
+        },
+        {
+          "input": "yes",
+          "ms": 244.19,
+          "reply": "Order placed for ₹143. Estimated arrival in 22 minutes.",
+          "confirm": false,
+          "picks": [],
+          "quantity": 1,
+          "cart": [],
+          "total": 0,
+          "orders": [
+            {
+              "items": [
+                [
+                  "D1924",
+                  1,
+                  22
+                ]
+              ],
+              "total": 143
+            }
+          ],
+          "trace": [
+            "view_cart",
+            "place_order"
+          ],
+          "synced": true
+        }
+      ],
+      "model": [
+        {
+          "model": "gemini-3.5-flash-lite",
+          "prompt": 276,
+          "cached": 0,
+          "output": 49,
+          "thinking": 0,
+          "total": 325,
+          "ms": 2147.37
+        }
+      ],
+      "tool": [
+        {
+          "name": "view_cart",
+          "ms": 28.27
+        },
+        {
+          "name": "search_restaurants",
+          "ms": 32.3
+        },
+        {
+          "name": "add_to_cart",
+          "ms": 25.08
+        },
+        {
+          "name": "preview_order",
+          "ms": 23.35
+        },
+        {
+          "name": "view_cart",
+          "ms": 26.77
+        },
+        {
+          "name": "place_order",
+          "ms": 25.96
+        }
+      ]
+    },
+    {
+      "id": 36,
+      "turns": [
+        {
+          "input": "request",
+          "ms": 1639.81,
+          "reply": "2 × Hyderabadi Chicken Biryani (Large). Total ₹456. Estimated delivery in 30 minutes. Place this order? Reply yes or no.",
+          "confirm": true,
+          "picks": [],
+          "quantity": 1,
+          "cart": [
+            [
+              "D2697",
+              2,
+              30
+            ]
+          ],
+          "total": 456,
+          "orders": [],
+          "trace": [
+            "view_cart",
+            "search_restaurants",
+            "add_to_cart",
+            "preview_order"
+          ],
+          "synced": true
+        },
+        {
+          "input": "yes",
+          "ms": 242.84,
+          "reply": "Order placed for ₹456. Estimated arrival in 30 minutes.",
+          "confirm": false,
+          "picks": [],
+          "quantity": 1,
+          "cart": [],
+          "total": 0,
+          "orders": [
+            {
+              "items": [
+                [
+                  "D2697",
+                  2,
+                  30
+                ]
+              ],
+              "total": 456
+            }
+          ],
+          "trace": [
+            "view_cart",
+            "place_order"
+          ],
+          "synced": true
+        }
+      ],
+      "model": [
+        {
+          "model": "gemini-3.5-flash-lite",
+          "prompt": 271,
+          "cached": 0,
+          "output": 36,
+          "thinking": 0,
+          "total": 307,
+          "ms": 1331.87
+        }
+      ],
+      "tool": [
+        {
+          "name": "view_cart",
+          "ms": 27.62
+        },
+        {
+          "name": "search_restaurants",
+          "ms": 35.16
+        },
+        {
+          "name": "add_to_cart",
+          "ms": 22.7
+        },
+        {
+          "name": "preview_order",
+          "ms": 23.09
+        },
+        {
+          "name": "view_cart",
+          "ms": 26.73
+        },
+        {
+          "name": "place_order",
+          "ms": 24.08
+        }
+      ]
+    },
+    {
+      "id": 37,
+      "turns": [
+        {
+          "input": "request",
+          "ms": 2275.36,
+          "reply": "1 × Medu Vada. Total ₹341. Estimated delivery in 20 minutes. Place this order? Reply yes or no.",
+          "confirm": true,
+          "picks": [],
+          "quantity": 1,
+          "cart": [
+            [
+              "D2106",
+              1,
+              20
+            ]
+          ],
+          "total": 341,
+          "orders": [],
+          "trace": [
+            "view_cart",
+            "search_restaurants",
+            "add_to_cart",
+            "preview_order"
+          ],
+          "synced": true
+        },
+        {
+          "input": "yes",
+          "ms": 254.55,
+          "reply": "Order placed for ₹341. Estimated arrival in 20 minutes.",
+          "confirm": false,
+          "picks": [],
+          "quantity": 1,
+          "cart": [],
+          "total": 0,
+          "orders": [
+            {
+              "items": [
+                [
+                  "D2106",
+                  1,
+                  20
+                ]
+              ],
+              "total": 341
+            }
+          ],
+          "trace": [
+            "view_cart",
+            "place_order"
+          ],
+          "synced": true
+        }
+      ],
+      "model": [
+        {
+          "model": "gemini-3.5-flash-lite",
+          "error": 503,
+          "ms": 915.41
+        },
+        {
+          "model": "gemini-3.1-flash-lite",
+          "prompt": 272,
+          "cached": 0,
+          "output": 33,
+          "thinking": 0,
+          "total": 305,
+          "ms": 1051.15
+        }
+      ],
+      "tool": [
+        {
+          "name": "view_cart",
+          "ms": 30.04
+        },
+        {
+          "name": "search_restaurants",
+          "ms": 32.26
+        },
+        {
+          "name": "add_to_cart",
+          "ms": 24.15
+        },
+        {
+          "name": "preview_order",
+          "ms": 23.55
+        },
+        {
+          "name": "view_cart",
+          "ms": 29.0
+        },
+        {
+          "name": "place_order",
+          "ms": 27.79
+        }
+      ]
+    },
+    {
+      "id": 38,
+      "turns": [
+        {
+          "input": "request",
+          "ms": 3526.29,
+          "reply": "I couldn't find a match within ₹500 and your dietary requirements. Which other dish should I try?",
+          "confirm": false,
+          "picks": [],
+          "quantity": 1,
+          "cart": [],
+          "total": 0,
+          "orders": [],
+          "trace": [
+            "view_cart",
+            "search_restaurants"
+          ],
+          "synced": true
+        }
+      ],
+      "model": [
+        {
+          "model": "gemini-3.5-flash-lite",
+          "prompt": 274,
+          "cached": 0,
+          "output": 24,
+          "thinking": 0,
+          "total": 298,
+          "ms": 3279.17
+        }
+      ],
+      "tool": [
+        {
+          "name": "view_cart",
+          "ms": 28.38
+        },
+        {
+          "name": "search_restaurants",
+          "ms": 28.32
+        }
+      ]
+    },
+    {
+      "id": 39,
+      "turns": [
+        {
+          "input": "request",
+          "ms": 1901.8,
+          "reply": "Which dish should I change?",
+          "confirm": false,
+          "picks": [],
+          "quantity": 1,
+          "cart": [],
+          "total": 0,
+          "orders": [],
+          "trace": [
+            "view_cart"
+          ],
+          "synced": true
+        }
+      ],
+      "model": [
+        {
+          "model": "gemini-3.5-flash-lite",
+          "prompt": 269,
+          "cached": 0,
+          "output": 26,
+          "thinking": 0,
+          "total": 295,
+          "ms": 1624.4
+        }
+      ],
+      "tool": [
+        {
+          "name": "view_cart",
+          "ms": 34.99
+        }
+      ]
+    },
+    {
+      "id": 40,
+      "turns": [
+        {
+          "input": "request",
+          "ms": 5065.87,
+          "reply": "I couldn't find a match within ₹500 and your dietary requirements. Which other dish should I try?",
+          "confirm": false,
+          "picks": [],
+          "quantity": 1,
+          "cart": [],
+          "total": 0,
+          "orders": [],
+          "trace": [
+            "view_cart",
+            "search_restaurants"
+          ],
+          "synced": true
+        }
+      ],
+      "model": [
+        {
+          "model": "gemini-3.5-flash-lite",
+          "prompt": 270,
+          "cached": 0,
+          "output": 28,
+          "thinking": 0,
+          "total": 298,
+          "ms": 4814.66
+        }
+      ],
+      "tool": [
+        {
+          "name": "view_cart",
+          "ms": 30.65
+        },
+        {
+          "name": "search_restaurants",
+          "ms": 32.86
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,96 @@
+# Twiggy Genie
+
+Local FastAPI commerce backend and Streamable HTTP MCP server. See the [architecture](ARCHITECTURE.md), [implementation plan](IMPLEMENTATION_PLAN.md), [agent design](AGENT_DESIGN.md), [security model](SECURITY.md) and [evaluation protocol](EVALUATION.md).
+
+## Local development
+
+Use Python 3.13 from the repository root. No keys are needed for local commerce or MCP tests. Run in PowerShell.
+
+```powershell
+python -m venv .venv
+.venv\Scripts\python.exe -m pip install -r requirements.lock
+.venv\Scripts\python.exe -m twiggy.db
+.venv\Scripts\python.exe -m pytest -q
+.venv\Scripts\python.exe -m uvicorn twiggy.api:app --host 127.0.0.1 --port 8000
+```
+
+The seed command creates missing tables and inserts missing catalogue IDs. SQLite defaults to twiggy.sqlite. Interactive REST docs are at http://127.0.0.1:8000/docs. The simulator advances every 30 seconds and allows cancellation before PREPARING.
+
+## Web and agent
+
+Run FastAPI on port 8000 as above. Configure Neon Auth using .env.example and set NEON_AUTH_COOKIE_SECRET in .env.local to a random value of at least 32 characters. In a second terminal run npm ci and npm run dev. Visit http://localhost:3000 for sign-up, sign-in and profile setup.
+
+Set GEMINI_API_KEY in .env and restart FastAPI after changes. The default primary is gemini-3.5-flash-lite with gemini-3.1-flash-lite as fallback. POST /api/chat accepts a Twiggy bearer and a JSON message field. The graph uses MCP_URL for its HTTP client. Conversation memory lasts for the current bearer on one backend process. Refreshing starts a new conversation and retains the database cart. Request a new preview with “cart” before confirming. The integration test scripts the interpretation step.
+
+## Recommendations and tracking
+
+Set NEXT_PUBLIC_TWIGGY_DEMO=true in .env.local before building to enable **Try a demo order**. This uses a fresh evaluation user in Bengaluru with a vegetarian diet, peanut exclusion and ₹500 budget. The one-hour demo token lives in session storage. Exit demo to revoke it. Signed-in users use their own stored profile.
+
+Try “Recommend spicy vegetarian dishes under ₹300”, then “the second one”. The agent uses search_restaurants with recommend=true and checks a selected dish against get_menu before calling add_to_cart. Cards show illustrative AI-generated photos, catalogue allergens, price and estimated travel plus prep time. A new preview and explicit approval are required for every checkout.
+
+**My usual** uses the last 30 delivered orders for the same account. Repeat dishes rank first. Cuisine and spice preferences affect the remaining choices alongside ratings, ETA and price. The ranking favours different kitchens when the cart is empty. Cancelled and active orders are excluded. A filled cart restricts additions to its restaurant. If a single-dish cart has no matching add-ons, select **Swap** to replace the dish at the same quantity. Review the new total and confirm separately to order. If the cart changes, request fresh picks.
+
+GET /api/orders returns the ten most recent orders. GET /api/orders/{order_id}/events streams status changes over authenticated SSE. The web client reconnects after interruptions and resumes active deliveries on reload. Each simulated stage lasts 30 seconds. Delivery takes two minutes in the simulator, independent of the catalogue ETA. Cancellation closes when preparation starts.
+
+## Voice and live chat
+
+Set ELEVENLABS_API_KEY and ELEVENLABS_VOICE_ID in .env and restart FastAPI. The selected voice is Bella (hpp4J3VqNfWAUOO0d1Us) with eleven_multilingual_v2. [Hear the Hinglish preview](docs/hinglish-demo.mp3).
+
+Use localhost or HTTPS. Tap the microphone, speak for up to 30 seconds, then stop and review the Scribe v2 transcript. Send submits the text to the same ordering graph. Use Stop audio to interrupt playback or Listen to replay the latest response. Each playback currently requests new audio. Only authenticated requests can access the voice routes. The API accepts up to 3 MiB per recording.
+
+POST /api/chat?stream=true returns server-sent events for tool starts, preview items and the completed reply. The default JSON endpoint still supports scripted clients. The server keeps the last reply per bearer so callers cannot supply arbitrary text directly to the speech endpoint. Before public release, apply quotas to the evaluation-token and paid provider routes.
+
+## Test a fresh user
+
+In another PowerShell window run the following. The bearer is valid for one hour. Never commit or publish the response.
+
+```powershell
+$profile = @{ diet='veg'; allergens=@('peanut'); city='Bengaluru'; budget=500 } | ConvertTo-Json
+$session = Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/api/eval/token -ContentType application/json -Body $profile
+$headers = @{ Authorization = "Bearer $($session.token)" }
+Invoke-RestMethod -Uri http://127.0.0.1:8000/api/cart -Headers $headers
+```
+
+Connect MCP Inspector via Streamable HTTP to http://127.0.0.1:8000/mcp with the Authorization header above. Use the same bearer for all calls in a scenario.
+
+1. Call search_restaurants, then get_menu with restaurant_id R001.
+2. Call add_to_cart with dish_id D0001 and quantity 1. Check view_cart for ₹343.
+3. Call preview_order. Present the quote and wait for user approval. For totals above ₹2,000, call preview_order again with approved_id equal to the first confirmation_id after approval. Show the second quote and wait for a second yes.
+4. Call place_order with the latest confirmation_id. Include second_confirmation=true only after the second yes for a high-value order. Call track_order or cancel_order with order_id.
+
+## Live evaluation on 23 December 2026
+
+All three runs used fresh accounts for each of the 40 supplied IDs, real Gemini text requests and the official MCP client over HTTP. The local test server used disposable SQLite and simulated checkout. These figures cover the 13 distinct phrases and their profile variations.
+
+| Run | Passed | Constraint violations | Mean MCP calls | Mean latency | P95 latency | Measured usage at list prices | Unpriced attempts |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| [Baseline](evaluation/baseline.json) | 31/40 | 4 substitutions | 3.80 | 4.88 s | 11.61 s | $0.006477 | 3 |
+| [Intermediate](evaluation/intermediate.json) | 33/40 | 0 | 3.25 | 4.73 s | 13.35 s | $0.005612 | 13 |
+| [Final](evaluation/final.json) | 40/40 | 0 | 3.55 | 4.03 s | 12.08 s | $0.006396 | 11 |
+
+The final run placed 17 confirmed simulated orders, refused 11 conflicting requests, clarified 6 ambiguous requests and handled 6 unavailable or blocked requests. These six include a missing restaurant and the ₹400 office order. Pune has no available paneer biryani. The runner credits the budget-preserving follow-up on ID 5. The high-value gate passed a separate ₹3,430 two-approval regression. The [evaluation protocol](EVALUATION.md) explains each scoring decision.
+
+Median case time was 2.67 s. Mean first response time was 3.89 s. Eight cases needed inference retries and the slowest took 16.60 s. The mean improved compared with baseline while p95 increased. Provider availability varied across runs.
+
+Gemini 3.5 Flash-Lite used 9,543 reported input and 1,187 output tokens. Gemini 3.1 Flash-Lite used 1,362 input and 150 output tokens. This gives $0.000160 per case at [standard text rates](https://aistudio.google.com/docs/pricing#gemini-3.5-flash-lite). Seven HTTP 503 responses and four timeouts returned no usage. The estimate excludes those attempts, infrastructure and speech. The account's free quota and actual invoice were not checked.
+
+### Failure and fix
+
+On ID 12, the baseline dropped “egg” from “egg fried rice” and silently added Schezwan fried rice. The substitute contained no listed egg, but the user had never requested it. The agent now preserves explicit dish names before filtering and asks for an alternative when there is no safe match. The rerun found no unapproved substitutions. The intermediate run also revealed that “for two” could be interpreted as an edit. A named dish with a party size now retains its requested quantity.
+
+Use the first command to reproduce the benchmark and the second to inspect the saved results without an API call.
+
+```powershell
+.venv\Scripts\python.exe -m evaluation.run evaluation/new-run.json
+.venv\Scripts\python.exe -m evaluation.score evaluation/final.json
+```
+
+## Configuration and status
+
+Copy .env.example to .env if needed. A PostgreSQL URL must use a role allowed to create the private twiggy schema for initialization. Use a dedicated development project. The optional POST /api/profile endpoint expects a Neon Better Auth JWT in Authorization and a JSON profile. Changing the profile clears the active cart and preview. Returning users can exchange the JWT with an empty body to preserve their profile.
+
+23 offline tests cover injected merchant data, falsified approvals, scoring, fallback behavior, the official MCP SDK client with in-process HTTP, REST isolation, confirmation replay, concurrent checkout, catalogue rules, expiry, Neon clock drift, stale swaps and simulated status. Neon direct and pooled connections, seed counts and public signing keys verified. Browser sign-in and deployed MCP Inspector validation pending. Use DATABASE_URL for pooled queries and DATABASE_URL_UNPOOLED for bootstrap. Set NEON_AUTH_BASE_URL and NEON_AUTH_JWKS_URL from the same branch. The current MCP host allowlist is local. This sandbox is not production-ready. No shared test logins are published.
+
+## AI usage log
+
+Codex reviewed the supplied assignment, dataset and read-only portfolio governance pattern, drafted design documents, scaffolded the Python backend and authored and ran local tests. Codex implemented and ran the evaluation harness and added deterministic catalogue, user-input and approval checks. No portfolio source files are dependencies.

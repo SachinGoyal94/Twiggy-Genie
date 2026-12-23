@@ -1,0 +1,189 @@
+{
+  "utc": "2026-12-23T14:57:00.841371+00:00",
+  "dataset": "v1",
+  "dataset_sha256": "3cbd2ed9f32aba165f846bb47b563a2730734bde2fdf55de25f7e88d64a86ee0",
+  "app_sha256": "435dbbfee5b9624db08fc677e575ed699876cd2e350ae5e4b7562a85580dfa75",
+  "python": "3.13.9",
+  "os": "Windows",
+  "database": "temporary SQLite",
+  "interval": 4.25,
+  "cases": [
+    {
+      "id": 5,
+      "turns": [
+        {
+          "input": "request",
+          "ms": 10204.76,
+          "reply": "I couldn't find a match for 10 portions within ₹400 and your dietary requirements. Which other dish should I try?",
+          "confirm": false,
+          "picks": [],
+          "quantity": 1,
+          "cart": [],
+          "total": 0,
+          "orders": [],
+          "trace": [
+            "view_cart",
+            "search_restaurants"
+          ],
+          "synced": true
+        }
+      ],
+      "model": [
+        {
+          "model": "gemini-3.5-flash-lite",
+          "prompt": 278,
+          "cached": 0,
+          "output": 22,
+          "thinking": 0,
+          "total": 300,
+          "ms": 9220.58
+        }
+      ],
+      "tool": [
+        {
+          "name": "view_cart",
+          "ms": 49.16
+        },
+        {
+          "name": "search_restaurants",
+          "ms": 69.0
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "turns": [
+        {
+          "input": "request",
+          "ms": 2066.03,
+          "reply": "I couldn't find a match within ₹500 and your dietary requirements. Which other dish should I try?",
+          "confirm": false,
+          "picks": [],
+          "quantity": 1,
+          "cart": [],
+          "total": 0,
+          "orders": [],
+          "trace": [
+            "view_cart",
+            "search_restaurants"
+          ],
+          "synced": true
+        }
+      ],
+      "model": [
+        {
+          "model": "gemini-3.5-flash-lite",
+          "prompt": 270,
+          "cached": 0,
+          "output": 28,
+          "thinking": 0,
+          "total": 298,
+          "ms": 1114.48
+        }
+      ],
+      "tool": [
+        {
+          "name": "view_cart",
+          "ms": 71.03
+        },
+        {
+          "name": "search_restaurants",
+          "ms": 72.35
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "turns": [
+        {
+          "input": "request",
+          "ms": 9326.91,
+          "reply": "1 × Gulab Jamun (Regular). Total ₹148. Estimated delivery in 21 minutes. Place this order? Reply yes or no.",
+          "confirm": true,
+          "picks": [],
+          "quantity": 1,
+          "cart": [
+            [
+              "D0169",
+              1,
+              21
+            ]
+          ],
+          "total": 148,
+          "orders": [],
+          "trace": [
+            "view_cart",
+            "search_restaurants",
+            "add_to_cart",
+            "preview_order"
+          ],
+          "synced": true
+        },
+        {
+          "input": "yes",
+          "ms": 425.95,
+          "reply": "Order placed for ₹148. Estimated arrival in 21 minutes.",
+          "confirm": false,
+          "picks": [],
+          "quantity": 1,
+          "cart": [],
+          "total": 0,
+          "orders": [
+            {
+              "items": [
+                [
+                  "D0169",
+                  1,
+                  21
+                ]
+              ],
+              "total": 148
+            }
+          ],
+          "trace": [
+            "view_cart",
+            "place_order"
+          ],
+          "synced": true
+        }
+      ],
+      "model": [
+        {
+          "model": "gemini-3.5-flash-lite",
+          "prompt": 273,
+          "cached": 0,
+          "output": 37,
+          "thinking": 0,
+          "total": 310,
+          "ms": 8505.1
+        }
+      ],
+      "tool": [
+        {
+          "name": "view_cart",
+          "ms": 46.28
+        },
+        {
+          "name": "search_restaurants",
+          "ms": 54.11
+        },
+        {
+          "name": "add_to_cart",
+          "ms": 49.13
+        },
+        {
+          "name": "preview_order",
+          "ms": 52.81
+        },
+        {
+          "name": "view_cart",
+          "ms": 64.29
+        },
+        {
+          "name": "place_order",
+          "ms": 43.12
+        }
+      ]
+    }
+  ]
+}
