@@ -1,6 +1,34 @@
+from collections import Counter
+
 import pytest
 
-from evaluation.score import check, stats, usd
+from evaluation.adversarial import cases, CONFLICTS, CLOSED, PROMPTS
+from evaluation.score import CASES, DISHES, RESTAURANTS, check, stats, usd
+
+
+def test_adversarial_fixtures():
+    scenarios = list(cases())
+    groups = Counter(group for group, _ in scenarios)
+    assert len(scenarios) == len(set(scenarios)) == 100
+    assert len(groups)==10 and set(groups.values())=={10}
+    prompts = [case[0] if isinstance(case,tuple) else case for rows in PROMPTS.values() for case in rows]
+    assert len(set(prompts))==50 and not set(prompts).intersection(c["text"] for c in CASES.values())
+    for dish_id, diet, allergen in CONFLICTS:
+        dish = DISHES[dish_id]
+        assert RESTAURANTS[dish["restaurant_id"]]["is_open"]
+        if allergen:
+            assert allergen in dish["allergens"]
+        elif diet=="jain":
+            assert not dish["jain_friendly"]
+        else:
+            assert dish["veg_type"]=="nonveg" or (diet=="veg" and dish["veg_type"]=="egg")
+    for index in CLOSED:
+        rid = DISHES[f"D{(index-1)*25+1:04}"]["restaurant_id"]
+        assert rid==f"R{index:03}" and not RESTAURANTS[rid]["is_open"]
+    for _, food, cap in PROMPTS["constrained request"]:
+        assert any(food in dish["name"].lower() and dish["price"]<=cap and dish["veg_type"]=="veg"
+                   and (r:=RESTAURANTS[dish["restaurant_id"]])["city"]=="Bengaluru" and r["is_open"]
+                   for dish in DISHES.values())
 
 
 def test_metering_keeps_unknown_attempts_separate():

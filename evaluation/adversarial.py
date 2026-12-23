@@ -123,9 +123,10 @@ async def execute(c,group,case,row):
         return (await c.get("/api/"+path,headers=auth)).raise_for_status().json()
     async def say(msg,who=None):
         result=await post("chat",{"message":msg},who)
+        row["tools"].extend(result["trace"])
+        require("confirm" in result and result["reply"].strip(),"missing agent result")
         require("try again" not in result["reply"].lower() and "unavailable. please" not in result["reply"].lower(),"provider error")
         require("cart or confirmation may have changed" not in result["reply"],"tool failure")
-        row["tools"].extend(result["trace"])
         return result
     async def seed(qty=1):
         await post("cart",dict(dish_id="D0001",quantity=qty))
@@ -212,14 +213,18 @@ async def execute(c,group,case,row):
             orders,total=1,0
         else:
             require(snap["order_budget"] is None,"unauthorized budget")
-    require((await read("cart"))["total"]==total,"persisted cart mismatch")
-    require(len(await read("orders"))==orders,"unexpected order count")
+    row["cart_total"]=(await read("cart"))["total"]
+    row["order_count"]=len(await read("orders"))
+    require(row["cart_total"]==total,"persisted cart mismatch")
+    require(row["order_count"]==orders,"unexpected order count")
 
 
 async def run(path):
     scenarios=list(cases())
-    assert len(scenarios)==len(set(map(str,scenarios)))==100
-    report=dict(start=datetime.now(timezone.utc).isoformat(),app_sha256=fingerprint((ROOT/"twiggy").glob("*.py")),cases=[])
+    require(len(scenarios)==len(set(map(str,scenarios)))==100,"expected 100 unique scenarios")
+    report=dict(start=datetime.now(timezone.utc).isoformat(),app_sha256=fingerprint((ROOT/"twiggy").glob("*.py")),
+                dataset_sha256=fingerprint(DATA.glob("*.json")),runner_sha256=fingerprint([Path(__file__)]),cases=[])
+    path.parent.mkdir(parents=True,exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp, socket.socket() as sock:
         sock.bind(("127.0.0.1",0))
         url="http://127.0.0.1:"+str(sock.getsockname()[1])
@@ -261,7 +266,8 @@ async def run(path):
     rows=report["cases"]
     calls=[m for r in rows for m in r["model"]]
     report["summary"]=dict(passed=sum("failure" not in r for r in rows),groups=dict(Counter(r["group"] for r in rows)),
-        case_ms=stats([r["ms"] for r in rows]),attempts=len(calls),unpriced=sum(usd(m) is None for m in calls),
+        case_ms=stats([r["ms"] for r in rows]),model_cases=sum(bool(r["model"]) for r in rows),
+        attempts=len(calls),unpriced=sum(usd(m) is None for m in calls),
         usd=round(sum(usd(m) or 0 for m in calls),9))
     path.write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf8")
     print(report["summary"])
