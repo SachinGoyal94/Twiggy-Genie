@@ -30,6 +30,7 @@ One Python deployment keeps REST and MCP rules consistent. Genie must call the r
 | Dish | Supplied D id, restaurant FK | Price in whole rupees, diet, allergens, spice and preparation time |
 | Account | Internal UUID, optional unique Neon identity | Profile, current cart and pending preview |
 | Access token | Digest, account FK | Expiring MCP access |
+| Group link | Host account PK, unique invitation digest | Kitchen, expiry and constraints for a shared cart |
 | Order | UUID, account FK | Checkout snapshot, placement time and cancellation state |
 
 Keep application tables in a private PostgreSQL schema outside the Data API. Neon Better Auth owns credentials. Only verified subjects can link web accounts. Evaluator accounts have no Neon identity. SQLite is a disposable offline test option. Test PostgreSQL migrations and locking separately before release.
@@ -37,6 +38,10 @@ Keep application tables in a private PostgreSQL schema outside the Data API. Neo
 A single cart per account keeps quantity changes and preview invalidation in one locked transaction. A JSON cart is convenient at this scale. Group ordering would need separate membership and cart-line tables. Catalogue scans are bounded by 20 restaurants per city in this seed. Move filtering and pagination into indexed SQL before expanding the catalogue.
 
 ## Ordering decisions
+
+The host shares an existing cart through a 30-minute link. A guest signs into a separate account and contributes through a limited REST endpoint that calls the same Commerce.edit transaction as MCP. Account locks serialize additions and checkout. A successful addition invalidates the quote. The host refreshes the cart every five seconds while the link is active. Closing a link preserves the collected items.
+
+The ranking step uses Indian Standard Time across the six cities. Breakfast starts at 05:00, lunch at 11:00, snacks at 16:00, dinner at 19:00 and late night at 23:00. Matching dishes receive a 0.55 score bonus after eligibility checks. Previous orders still take priority.
 
 - Use the supplied is_open flag so a demo at midnight remains reproducible. Do not infer availability from a description.
 - Default to one restaurant per cart. Total is the sum of unit prices times quantity. No invented fees.

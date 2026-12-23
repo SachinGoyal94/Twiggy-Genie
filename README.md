@@ -32,6 +32,12 @@ Try “Recommend spicy vegetarian dishes under ₹300”, then “the second one
 
 GET /api/orders returns the ten most recent orders. GET /api/orders/{order_id}/events streams status changes over authenticated SSE. The web client reconnects after interruptions and resumes active deliveries on reload. Each simulated stage lasts 30 seconds. Delivery takes two minutes in the simulator, independent of the catalogue ETA. Cancellation closes when preparation starts.
 
+## Order together
+
+Add a dish, select **Create group link** below the cart and copy the invitation. A friend can open the link on a device that can reach the same site, sign in, select portions and add dishes. For a local demo use two separate demo tabs. The host sees updates automatically and can close invitations before reviewing the final total. Each change requires a fresh preview. The link expires in 30 minutes.
+
+Suggestions reflect the meal period in India. Breakfast, lunch, evening snacks, dinner and late night each favor suitable dishes within profile and request limits.
+
 ## Voice and live chat
 
 Set ELEVENLABS_API_KEY and ELEVENLABS_VOICE_ID in .env and restart FastAPI. The selected voice is Bella (hpp4J3VqNfWAUOO0d1Us) with eleven_multilingual_v2. [Hear the Hinglish preview](docs/hinglish-demo.mp3).
@@ -85,11 +91,26 @@ Use the first command to reproduce the benchmark and the second to inspect the s
 .venv\Scripts\python.exe -m evaluation.score evaluation/final.json
 ```
 
+## Release checks
+
+The [release run](evaluation/release.json) passed **40/40** scripted cases with zero detected violations and 3.55 tool calls per case. Mean time was 3.78 s and p95 was 8.82 s. Reported text usage cost approximately $0.006365 at the rates above. Five attempts returned no usage. The run covered the new ranking and request limits. Subsequent changes to the invitation UI and guest response were checked separately.
+
+MCP Inspector 2.20.0 ran as a separate CLI process against a disposable local server. All eight tools returned schemas and completed the search, cart, preview, simulated checkout, tracking and cancellation flow. Requests without authentication, invented confirmation IDs and replayed IDs were rejected. Reproduce the test with the following PowerShell commands. The first primes the npm cache. The Python script uses the cached packages offline and deletes its temporary account database and client config on exit.
+
+```powershell
+npx.cmd --yes --package=node@24.22.1 --package=@modelcontextprotocol/inspector@2.20.0 inspector --cli --help
+.venv\Scripts\python.exe tests/inspector_check.py
+.venv\Scripts\python.exe -m pytest -q
+npm.cmd run build
+```
+
 ## Configuration and status
 
 Copy .env.example to .env if needed. A PostgreSQL URL must use a role allowed to create the private twiggy schema for initialization. Use a dedicated development project. The optional POST /api/profile endpoint expects a Neon Better Auth JWT in Authorization and a JSON profile. Changing the profile clears the active cart and preview. Returning users can exchange the JWT with an empty body to preserve their profile.
 
-23 offline tests cover injected merchant data, falsified approvals, scoring, fallback behavior, the official MCP SDK client with in-process HTTP, REST isolation, confirmation replay, concurrent checkout, catalogue rules, expiry, Neon clock drift, stale swaps and simulated status. Neon direct and pooled connections, seed counts and public signing keys verified. Browser sign-in and deployed MCP Inspector validation pending. Use DATABASE_URL for pooled queries and DATABASE_URL_UNPOOLED for bootstrap. Set NEON_AUTH_BASE_URL and NEON_AUTH_JWKS_URL from the same branch. The current MCP host allowlist is local. This sandbox is not production-ready. No shared test logins are published.
+28 offline tests cover group ordering, authentication, provider limits, host and origin checks, meal periods, injected data, confirmation replay, concurrency and evaluation scoring. Use DATABASE_URL for pooled queries and DATABASE_URL_UNPOOLED for bootstrap. Set NEON_AUTH_BASE_URL and NEON_AUTH_JWKS_URL from the same branch. Re-run the seed command for existing databases to add the group_links table.
+
+Follow [deployment controls](SECURITY.md) for production mode. Set PRODUCTION=true and supply the exact HTTPS origins. Keep ENABLE_EVAL=true only on the isolated assignment instance that requires the evaluation endpoint. Public HTTPS and hosted Inspector validation remain pending. No shared test logins are published.
 
 ## AI usage log
 
