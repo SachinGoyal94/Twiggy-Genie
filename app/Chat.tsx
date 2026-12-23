@@ -1,0 +1,273 @@
+import {Basket, Picks, Tracker, type Pick, type Order} from './Meals'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Mic, Send, Sparkles, Flame, Clock3, Wallet, RotateCcw, Square, Volume2, ChevronDown, Check, Trash2 } from 'lucide-react'
+
+export type Cart = {
+  items: {id:string,name:string,quantity:number,price:number}[]
+  total:number
+  eta_minutes:number
+}
+type Message = {question:string, reply:string, trace:string[],picks?:Pick[],quantity?:number,swap?:boolean,confirm?:boolean}
+type Props = {token:string, initialCart:Cart}
+type EventData =
+  | {type:'tool',name:string}
+  | {type:'preview',text:string,cart:Cart}
+  | {type:'done',reply:string,trace:string[],cart:Cart,picks?:Pick[],quantity?:number,swap?:boolean,confirm?:boolean,receipt?:Order}
+  | {type:'error',message:string}
+
+const labels:Record<string,string> = {
+  view_cart:'Checking your cart', search_restaurants:'Finding nearby restaurants',
+  get_menu:'Checking menus', add_to_cart:'Updating your cart', preview_order:'Confirming the total',
+  place_order:'Placing your order', track_order:'Checking delivery status'
+}
+
+async function* readEvents(response:Response):AsyncGenerator<EventData>{
+  if(!response.body) throw Error('Chat stream unavailable.')
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader()
+  let buffer = ''
+  try {
+    while(true){
+      const part = await reader.read()
+      if(part.done) break
+      buffer += part.value
+      const frames = buffer.split('\n\n')
+      buffer = frames.pop() || ''
+      for(const frame of frames){
+        if(frame.startsWith('data: ')) yield JSON.parse(frame.slice(6))
+      }
+    }
+  } finally {await reader.cancel()}
+}
+
+export default function Chat({token,initialCart}:Props){
+  const [cart,setCart] = useState(initialCart)
+  const [messages,setMessages] = useState<Message[]>([])
+  const [orders,setOrders] = useState<Order[]>([])
+  const [remembered,setRemembered] = useState(false)
+  const started = useRef(false)
+  const bottom = useRef<HTMLDivElement>(null)
+  const onDelivered = useCallback(()=>setRemembered(true),[])
+  const [draft,setDraft] = useState('')
+  const [spoken,setSpoken] = useState(false)
+  const [status,setStatus] = useState<'idle'|'requesting'|'recording'|'transcribing'|'sending'>('idle')
+  const [playing,setPlaying] = useState(false)
+  const [error,setError] = useState('')
+  const recorder = useRef<MediaRecorder|null>(null)
+  const player = useRef<HTMLAudioElement|null>(null)
+  const speech = useRef<AbortController|null>(null)
+  const timer = useRef<number|undefined>(undefined)
+  const alive = useRef(true)
+  const input = useRef<HTMLInputElement>(null)
+  const recording = status==='recording'
+  const busy = status!=='idle'
+
+  function silence(){
+    speech.current?.abort()
+    const audio = player.current
+    if(audio){
+      audio.pause()
+      URL.revokeObjectURL(audio.src)
+      player.current=null
+    }
+    setPlaying(false)
+  }
+
+  function discard(){
+    clearTimeout(timer.current)
+    const mic=recorder.current
+    if(mic){
+      mic.onstop=null
+      mic.stream.getTracks().forEach(track=>track.stop())
+      recorder.current=null
+    }
+    setStatus('idle')
+  }
+
+  useEffect(()=>{
+    alive.current=true
+    return ()=>{alive.current=false; discard(); silence()}
+  },[])
+
+  async function post(path:string, body?:Blob|string, signal?:AbortSignal){
+    const response=await fetch('/commerce/'+path,{
+      method:'POST', body, signal,
+      headers:{Authorization:'Bearer '+token,'Content-Type': body instanceof Blob ? body.type : 'application/json'}
+    })
+    if(!response.ok){
+      if(response.status===401) throw Error('Session expired. Reload to sign in again.')
+      const detail=await response.json().catch(()=>({}))
+      throw Error(typeof detail.detail==='string' ? detail.detail : 'Please try again.')
+    }
+    return response
+  }
+
+  async function listen(){
+    silence()
+    const controller=new AbortController()
+    speech.current=controller
+    setPlaying(true)
+    try{
+      const response=await post('voice/reply',undefined,controller.signal)
+      const blob=await response.blob()
+      if(controller.signal.aborted) return
+      const audio=new Audio(URL.createObjectURL(blob))
+      player.current=audio
+      audio.onended=silence
+      audio.onerror=silence
+      await audio.play()
+    }catch{
+      if(controller.signal.aborted) return
+      silence()
+      setError('Audio unavailable. Tap Listen to try again.')
+    }
+  }
+
+  async function record(){
+    if(recording){recorder.current?.stop(); return}
+    silence()
+    setError('')
+    setStatus('requesting')
+    let stream:MediaStream|undefined
+    try{
+      const mime=['audio/webm;codecs=opus','audio/mp4','audio/ogg;codecs=opus'].find(t=>MediaRecorder.isTypeSupported(t))
+      if(!mime) throw Error()
+      stream=await navigator.mediaDevices.getUserMedia({audio:true})
+      if(!alive.current){stream.getTracks().forEach(t=>t.stop());return}
+      const mic=new MediaRecorder(stream,{mimeType:mime})
+      recorder.current=mic
+      const chunks:Blob[]=[]
+      mic.ondataavailable=e=>{if(e.data.size) chunks.push(e.data)}
+      mic.onerror=()=>{discard();setError('Recording failed. Please try again.')}
+      mic.onstop=async()=>{
+        discard()
+        setStatus('transcribing')
+        try{
+          const result=await post('voice/transcribe',new Blob(chunks,{type:mime}))
+          setDraft((await result.json()).text)
+          setSpoken(true)
+        }catch(e){setError(e instanceof Error?e.message:'Please record again.')}
+        finally {setStatus('idle');requestAnimationFrame(()=>input.current?.focus())}
+      }
+      mic.start()
+      setStatus('recording')
+      timer.current=window.setTimeout(()=>{if(mic.state==='recording') mic.stop()},30000)
+    }catch{
+      stream?.getTracks().forEach(t=>t.stop())
+      discard()
+      setError('Microphone unavailable. Allow microphone access or type your order.')
+    }
+  }
+
+  async function send(question:string,label=question){
+    if(busy || !question) return
+    silence()
+    setStatus('sending'); setError(''); setDraft('')
+    const turn:Message={question:label,reply:'',trace:[]}
+    const update=()=>setMessages([...messages,{...turn}])
+    update()
+    try{
+      const response=await post('chat?stream=true',JSON.stringify({message:question}))
+      for await(const event of readEvents(response)){
+        if(event.type==='error') throw Error(event.message)
+        if(event.type==='tool') turn.trace=[...turn.trace,event.name]
+        if(event.type==='preview'){turn.reply=event.text;setCart(event.cart)}
+        if(event.type==='done'){
+          setCart(event.cart)
+          turn.reply=event.reply
+          turn.trace=event.trace
+          turn.picks=event.picks
+          turn.confirm=event.confirm
+          turn.quantity=event.quantity
+          turn.swap=event.swap
+          const placed=event.receipt
+          if(placed) setOrders(old=>[placed,...old.filter(o=>o.order_id!==placed.order_id && !['CANCELLED','DELIVERED'].includes(o.status))])
+          update()
+          if(spoken && alive.current) void listen()
+          return
+        }
+        update()
+      }
+      throw Error('Connection interrupted. Check your cart before retrying.')
+    }catch(e){
+      turn.reply=e instanceof Error ? e.message : 'Please review your cart.'
+      update()
+    }finally{setStatus('idle');setSpoken(false)}
+  }
+
+  useEffect(()=>{
+    if(started.current) return
+    started.current=true
+    fetch('/commerce/orders',{headers:{Authorization:'Bearer '+token},cache:'no-store'})
+      .then(async res=>{
+        if(!res.ok) throw Error()
+        const history:Order[]=await res.json()
+        const active=history.filter(o=>!['CANCELLED','DELIVERED'].includes(o.status))
+        setOrders(current=>current.length?current:active.length?active:history.slice(0,1))
+        setRemembered(history.some(o=>o.status==='DELIVERED'))
+      }).catch(()=>setError('Order history unavailable. Refresh to reconnect.'))
+    void send('show picks','')
+  },[token,initialCart])
+
+  const last=messages.at(-1)
+  const lastTool=last?.trace.at(-1)
+  useEffect(()=>{
+    if(last?.question) bottom.current?.scrollIntoView({block:'nearest',behavior:'smooth'})
+  },[last?.question,last?.reply])
+  const confirm=Boolean(last?.confirm)
+  const shortcuts=[
+    {text:'Spicy picks',icon:Flame},{text:'Quick meals',icon:Clock3},
+    {text:'Under ₹250',icon:Wallet},{text:'My usual',icon:RotateCcw}
+  ]
+  return <section className="grid"><article>
+    <div className="intro">
+      <h1>What are you <em>craving?</em></h1>
+      <p>Tell me your budget, a favourite dish or how soon you want to eat.</p>
+      <div className="shortcuts">{shortcuts.map(({text,icon:Icon})=>
+        <button key={text} disabled={busy} onClick={()=>send(text)}><Icon size={16}/>{text}</button>)}</div>
+    </div>
+    {messages.map((m,i)=>{
+      const latest=i===messages.length-1
+      if(!m.question && !latest) return null
+      return <div key={i} className="turn">
+        {m.question && <p className="question">{m.question}</p>}
+        {(m.reply||m.picks) && <div className="bot"><Sparkles size={17}/>
+          {m.question||!m.picks?.length?'Genie':m.swap?'Swap your current dish':cart.items.length?'From the same kitchen':m.picks.some(p=>p.past_orders)?'Picked from your history':'Picks for you'}
+        </div>}
+        {(m.question||!m.picks?.length) && <p aria-live="polite">{m.reply}</p>}
+        {latest && m.picks && <Picks items={m.picks} send={send} quantity={m.quantity} swap={m.swap} disabled={busy}/>}
+        {!latest && m.picks && <small>{m.picks.map(p=>p.name).join(' · ')}</small>}
+        {latest && confirm && <div className="actions">
+          <button className="accept" disabled={busy} onClick={()=>send('yes','Yes, confirm order')}>Yes, confirm ₹{cart.total}</button>
+          <button disabled={busy} onClick={()=>send('no','No, keep my cart')}>Keep in cart</button>
+        </div>}
+        <div className="meta">
+          {m.trace.length>0 && <details><summary><ChevronDown size={15}/>{m.trace.length} tool {m.trace.length===1?'call':'calls'}</summary>
+            {m.trace.map((tool,j)=><div key={j}>{labels[tool]} · {tool}</div>)}</details>}
+          {latest && !busy && m.reply && m.question &&
+            <button onClick={playing?silence:listen}>{playing?<Square size={15}/>:<Volume2 size={15}/>}{playing?'Stop audio':'Listen'}</button>}
+        </div>
+      </div>
+    })}
+    {remembered && !cart.items.length && !busy && !last?.picks?.some(p=>p.past_orders) &&
+      <button className="memory" onClick={()=>send('My usual')}><RotateCcw size={15}/> See past favourites</button>}
+    <div ref={bottom} className="anchor"/>
+    <div className="dock">
+      {error && <p role="alert">{error}</p>}
+      <div role="status">{status==='sending'?(lastTool?labels[lastTool]:'Reading your request…'):
+        recording?'Listening… Tap stop when finished.':status==='transcribing'?'Transcribing…':
+        status==='requesting'?'Waiting for microphone…':spoken?'Review your transcript before sending.':''}</div>
+      <form onSubmit={event=>{event.preventDefault();void send(draft.trim())}} className="composer">
+        <input ref={input} required maxLength={800} aria-label="Message Genie" value={draft}
+          onChange={e=>setDraft(e.target.value)} placeholder="Ask Genie…" disabled={busy}/>
+        {recording && <button type="button" onClick={discard} aria-label="Discard recording"><Trash2 size={18}/></button>}
+        <button type="button" className={recording?'recording':'mic'} onClick={record}
+          disabled={busy&&!recording} aria-label={recording?'Stop recording':'Record voice message'}>
+          {recording?<Square size={18}/>:<Mic size={20}/>}</button>
+        {!recording && <button disabled={busy||!draft.trim()} aria-label="Send">{spoken?<Check size={20}/>:<Send size={20}/>}</button>}
+      </form>
+    </div>
+  </article><aside>
+    {orders.map(order=><Tracker key={order.order_id} initial={order} token={token} onDelivered={onDelivered}/>)}
+    <Basket cart={cart} send={send} busy={busy} confirm={confirm}/>
+  </aside></section>
+}
