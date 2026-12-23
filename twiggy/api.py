@@ -149,13 +149,6 @@ def build(settings):
     def edit_profile(profile: Profile, store: Backend, clear_cart: bool = False):
         return update_profile(store, profile, clear_cart)
 
-    @app.delete("/api/history")
-    def clear_history(store: Backend):
-        if store.context:
-            store.context.messages = []
-        store.user.preview = None
-        return {"ok":True}
-
     def remember(owner, message, result):
         if message.strip().casefold() == "show picks":
             return
@@ -238,6 +231,23 @@ def build(settings):
             conversations.setdefault(key, (expires, asyncio.Lock(), {"order":latest} if latest else {}))
         _, lock, memory = conversations[key]
         return token, budget, lock, memory, owner, rules
+
+    @app.delete("/api/history")
+    async def clear_history(context=Depends(conversation)):
+        _, _, lock, memory, owner, _ = context
+        def clear():
+            with transaction(engine) as session:
+                store = Commerce(session, owner)
+                if store.context:
+                    store.context.messages = []
+                store.user.preview = None
+        async with lock:
+            await run_in_threadpool(clear)
+            for (account, _), (_, _, state) in conversations.items():
+                if account == owner:
+                    for key in ("pending","proposal","options","pick_rules","last_reply","hinglish"):
+                        state.pop(key, None)
+        return {"ok":True}
 
     @app.post("/api/chat")
     async def chat(body: ChatMessage, stream: bool = False, context=Depends(conversation)):

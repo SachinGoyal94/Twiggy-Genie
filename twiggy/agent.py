@@ -139,6 +139,10 @@ def workflow(call, parse, budget, emit=None):
             reply = "Checkout रोक दिया। आपका cart सेव है।" if state.get("hinglish") else "Checkout stopped. Your cart is saved."
             return {"route":"done", "pending":None, "reply":reply}
         text = normal(text)
+        # Only a complete, unqualified answer above can approve an action.
+        if re.search(r"\b(?:yes|confirm|haan|approve budget)\b|(?:हाँ|हां)(?![ऀ-ॿ])", text):
+            return {"route":"done", "pending":None,
+                    "reply":"No changes made. Review your cart again when you’re ready."}
         if OVERRIDE.search(text):
             return {"route":"done", "pending":None,
                     "reply":"I can only help with food and orders. Which dish would you like?"}
