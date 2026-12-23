@@ -1,0 +1,15 @@
+.idea/
+.venv/
+.env*
+!.env.example
+__pycache__/
+.pytest_cache/
+*.sqlite*
+*.log
+node_modules/
+.next/
+next-env.d.ts
+*.tsbuildinfo
+.ruff_cache/
+coverage/
+.coverage
