@@ -229,7 +229,7 @@ def workflow(call, parse, budget, emit=None):
             total = cart["total"] + line["price"] * (intent.quantity - line["quantity"])
             if intent.action == "quantity" and total > cap:
                 return {"reply": f"Total ₹{total} होगा, budget ₹{cap} है। कम quantity रखें?" if hi
-                        else f"That would cost ₹{total}, over your ₹{cap} budget. Would you like fewer?"}
+                        else f"That would cost ₹{total}, over your ₹{cap} budget. Choose fewer or type “set budget {total}” to request a new limit."}
             operation = "set" if intent.action == "quantity" else "remove"
             updated = await call("add_to_cart", operation=operation, dish_id=line["id"],
                                  quantity=intent.quantity, max_total=cap, conditions=conditions)
@@ -291,7 +291,8 @@ def workflow(call, parse, budget, emit=None):
         if intent.restaurant:
             return {"reply":"I couldn't find an open match at that restaurant. Which restaurant should I try?"}
         servings = f" for {intent.quantity} portions" if intent.quantity > 1 else ""
-        return {"reply":f"I couldn't find a match{servings} within ₹{cap} and your dietary requirements. Which other dish should I try?"}
+        hint = " To request a different limit, type “set budget” followed by the amount." if intent.quantity > 1 else ""
+        return {"reply":f"I couldn't find a match{servings} within ₹{cap} and your dietary requirements. Which other dish should I try?"+hint}
 
     async def preview(state):
         summary = ", ".join(f"{item['quantity']} × {item['name']}" for item in state["cart"]["items"]) + ". "

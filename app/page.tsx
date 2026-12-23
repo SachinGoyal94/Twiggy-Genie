@@ -3,7 +3,7 @@
 import { useState, useEffect, FormEvent } from 'react'
 import { createAuthClient } from '@neon/auth/next'
 import Image from 'next/image'
-import { ArrowRight, Soup, Eye, EyeOff, LockKeyhole, Mail, LogOut, MapPin } from 'lucide-react'
+import { ArrowRight, Soup, Eye, EyeOff, LockKeyhole, Mail, LogOut, MapPin, Settings2 } from 'lucide-react'
 import Chat, { type Cart, type Message } from './Chat'
 import {Guest} from './Group'
 import photo from './biryani.png'
@@ -12,12 +12,17 @@ const auth = createAuthClient()
 const demoEnabled = process.env.NEXT_PUBLIC_TWIGGY_DEMO === 'true'
 const cities = ['Bengaluru','Chennai','Delhi','Hyderabad','Mumbai','Pune']
 const allergies = ['peanut','tree_nut','soy','egg','dairy','gluten','shellfish']
+type Preferences={city:string,address:string,diet:string,budget:number,allergens:string[]}
 async function request(path:string, token:string, body?:object, method='POST') {
   const response = await fetch('/commerce/'+path, {
     method, headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
     body:body ? JSON.stringify(body) : undefined
   })
-  if (!response.ok) throw Error(response.status===401 ? 'Session expired. Reload to sign in again.' : 'Could not reach Twiggy. Please check your connection and try again.')
+  if(!response.ok){
+    const data=await response.json().catch(()=>({}))
+    throw Error(response.status===401?'Session expired. Reload to sign in again.':
+      typeof data.detail==='string'?data.detail:'Could not reach Twiggy. Please check your connection and try again.')
+  }
   return response.json()
 }
 
@@ -31,9 +36,16 @@ export default function Page() {
   const [token,setToken] = useState('')
   const [cart,setCart] = useState<Cart>()
   const [historyRows,setHistoryRows] = useState<Message[]>([])
+  const [profile,setProfile]=useState<Preferences>()
+  const [orderBudget,setOrderBudget]=useState<number>()
+  const [chatBusy,setChatBusy]=useState(false)
+  const [editing,setEditing]=useState(false)
+  const [mustClear,setMustClear]=useState(false)
   async function restore(key:string){
     const session=await request('session',key,undefined,'GET')
     setHistoryRows(session.messages)
+    setProfile(session.profile)
+    setOrderBudget(session.order_budget)
     setCart(session.cart)
     setCity(session.profile.city)
   }
@@ -95,7 +107,7 @@ export default function Page() {
         const result = await auth.signOut({})
         if(result.error) throw Error('Sign-out failed. Please try again.')
       }
-      setToken(''); setCart(undefined); setMode('login'); setEmail(''); setError('')
+      setToken(''); setCart(undefined); setProfile(undefined);setHistoryRows([]);setMode('login'); setEmail(''); setError('')
     } catch {setError('Sign-out failed. Please try again.')}
     finally {setBusy(false)}
   }
@@ -110,8 +122,14 @@ export default function Page() {
     setBusy(true); setError('')
     try {
       if(mode==='profile'){
-        await connect({city:value('city'),diet:value('diet'),address:value('address'),
-          budget:Number(value('budget')),allergens:data.getAll('allergens')})
+        const next={city:value('city'),diet:value('diet'),address:value('address'),
+          budget:Number(value('budget')),allergens:data.getAll('allergens')}
+        if(!next.address)throw Error('Enter your delivery address.')
+        if(editing){
+          await request('profile?clear_cart='+data.has('clear'),token,next,'PUT')
+          await restore(token)
+          setEditing(false);setMode('chat')
+        }else await connect(next)
         return
       }
       if(mode==='register'){
@@ -140,10 +158,19 @@ export default function Page() {
 
   const brand = <div className="brand"><span><Soup size={26}/></span>Twiggy <em>Genie</em></div>
   if(mode==='chat') return <main className="workspace">
-    <header>{brand}<span><MapPin size={16}/>{city}</span><button onClick={logout}><LogOut size={17}/>{demo?'Exit demo':'Sign out'}</button></header>
+    <header>{brand}<span><MapPin size={16}/>{city}</span>
+      {!invite&&<button disabled={busy||chatBusy} onClick={async()=>{
+        setBusy(true);setError('')
+        try{
+          const data=await request('session',token,undefined,'GET')
+          setProfile(data.profile);setCart(data.cart);setHistoryRows(data.messages);setOrderBudget(data.order_budget)
+          setMustClear(data.cart.items.length>0);setEditing(true);setMode('profile')
+        }catch{setError('Could not load your preferences. Try again.')}finally{setBusy(false)}
+      }}><Settings2 size={17}/>Profile</button>}
+      <button disabled={busy} onClick={logout}><LogOut size={17}/>{demo?'Exit demo':'Sign out'}</button></header>
     {error && <p role="alert">{error}</p>}
     {invite?<Guest token={token} invite={invite} leave={()=>{history.replaceState(null,'',location.pathname);setInvite('')}}/>:
-      cart && <Chat token={token} initialCart={cart} historyRows={historyRows} onHistory={setHistoryRows}/>}
+      cart && profile && <Chat token={token} initialCart={cart} historyRows={historyRows} onHistory={setHistoryRows} defaultBudget={profile.budget} orderBudget={orderBudget} onBusy={setChatBusy}/>}
     </main>
 
   return <main className="auth"><div className="hero"><Image src={photo} alt="Paneer biryani with mint and lime" fill priority sizes="(max-width: 760px) 100vw, 50vw"/></div>
@@ -153,19 +180,20 @@ export default function Page() {
         <h1>{{login:'Welcome back',register:'Create your account',verify:'Check your email',profile:'Your preferences'}[mode]}</h1>
         <p>{{login:'Sign in to find your next meal.',register:'Get started with Twiggy Genie.',verify:'Enter the verification code sent to '+email+'.',profile:'Genie uses these details to find meals for you.'}[mode]}</p>
         {mode==='profile' ? <>
-          <label>Delivery city<select name="city">{cities.map(c=><option key={c}>{c}</option>)}</select></label>
-          <label>Address<input required name="address" autoComplete="street-address" maxLength={400}/></label>
-          <label>Diet<select name="diet"><option value="veg">Vegetarian</option><option value="jain">Jain</option><option value="eggetarian">Eggetarian</option><option value="nonveg">Non-vegetarian</option></select></label>
-          <label>Budget per order (₹)<input name="budget" type="number" min={1} max={1000000} defaultValue={500} required/></label>
-          <fieldset><legend>Allergies</legend>{allergies.map(a=><label key={a}><input type="checkbox" name="allergens" value={a}/>{a.replace('_',' ')}</label>)}</fieldset>
+          <label>Delivery city<select name="city" defaultValue={profile?.city}>{cities.map(c=><option key={c}>{c}</option>)}</select></label>
+          <label>Address<input required name="address" defaultValue={profile?.address} autoComplete="street-address" maxLength={400}/></label>
+          <label>Diet<select name="diet" defaultValue={profile?.diet}><option value="veg">Vegetarian</option><option value="jain">Jain</option><option value="eggetarian">Eggetarian</option><option value="nonveg">Non-vegetarian</option></select></label>
+          <label>Default budget per order (₹)<input name="budget" type="number" min={1} max={1000000} defaultValue={profile?.budget??500} required/></label>
+          <fieldset><legend>Allergies</legend>{allergies.map(a=><label key={a}><input type="checkbox" name="allergens" value={a} defaultChecked={profile?.allergens.includes(a)}/>{a.replace('_',' ')}</label>)}</fieldset>
+          {editing&&mustClear&&<label className="consent"><input type="checkbox" name="clear" required/>Clear my cart and close group invitations when saving changes</label>}
         </> : mode==='verify' ? <label>Verification code<input name="otp" autoComplete="one-time-code" required/></label> : <>
           {!login && <label>Full name<input name="name" autoComplete="name" required/></label>}
           <label>Email address<div className="field"><Mail/><input name="email" autoComplete="email" required type="email" placeholder="you@example.com" value={email} onChange={e=>setEmail(e.target.value)}/></div></label>
           <label>Password<div className="field"><LockKeyhole/><input type={show?'text':'password'} name="password" minLength={8} required autoComplete={login?'current-password':'new-password'} placeholder={login?'Enter your password':'At least 8 characters'}/><button type="button" aria-label={show?'Hide password':'Show password'} onClick={()=>setShow(!show)}>{show?<EyeOff/>:<Eye/>}</button></div></label>
         </>}
         {error && <p role="alert">{error}</p>}
-        <button className="primary" disabled={busy}>{busy?'Please wait…':{login:'Sign in',register:'Create account',verify:'Verify email',profile:'Start ordering'}[mode]}<ArrowRight size={19}/></button>
-        <footer>{mode==='profile'?<button type="button" onClick={logout}>Sign out</button>:<>{login?'New to Twiggy Genie?':'Already have an account?'} <button type="button" onClick={()=>{setError('');setShow(false);setMode(login?'register':'login')}}>{login?'Create account':'Sign in'}</button></>}</footer>
+        <button className="primary" disabled={busy}>{busy?'Please wait…':editing?'Save preferences':{login:'Sign in',register:'Create account',verify:'Verify email',profile:'Start ordering'}[mode]}<ArrowRight size={19}/></button>
+        <footer>{editing?<button type="button" disabled={busy} onClick={()=>{setEditing(false);setError('');setMode('chat')}}>Back to chat</button>:mode==='profile'?<button type="button" onClick={logout}>Sign out</button>:<>{login?'New to Twiggy Genie?':'Already have an account?'} <button type="button" onClick={()=>{setError('');setShow(false);setMode(login?'register':'login')}}>{login?'Create account':'Sign in'}</button></>}</footer>
         {demoEnabled && login && <button type="button" disabled={busy} className="demo" onClick={()=>openDemo()}>Try a demo order <ArrowRight size={15}/></button>}
       </form>
     </section></main>

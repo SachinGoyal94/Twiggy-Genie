@@ -135,6 +135,12 @@ aside {position:sticky;top:16px;align-self:start;max-height:calc(100dvh - 32px);
 .past[open] summary {margin-bottom:10px}
 .past[open] {max-height:340px;overflow:auto}
 .clearChat {font-size:13px;margin-top:12px;color:#825f4d}
+.budgetForm {display:flex;gap:16px;align-items:end;background:#fff2e6;padding:16px;border-radius:16px;margin-top:12px}
+.budgetForm label {margin:0;flex:1;min-width:100px}
+.budgetForm button {padding:13px 5px;font-size:14px}
+.consent {display:flex;align-items:center;gap:10px;line-height:1.5}
+.consent input {width:18px;margin:0;flex-shrink:0}
+@media(max-width:520px){.workspace header .brand{font-size:17px}.workspace header .brand span{width:30px;height:30px;margin:0}.workspace header>button{font-size:12px;gap:3px}.workspace header>button svg{width:14px}}
 .group h2 {font-size:18px}
 .group p,.group [role=status],.guest p {font-size:14px;line-height:1.55;margin:10px 0}
 .group input {margin:0 0 12px;padding:10px;font-size:13px}

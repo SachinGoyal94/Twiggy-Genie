@@ -15,6 +15,7 @@ from fastapi.exceptions import RequestValidationError
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from .security import Ingress, Limits, transport
 from .groups import Join, Contribution, guest, share
+from .preferences import COMMAND, negotiate, update_profile
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from mcp.server.fastmcp import FastMCP
 from sqlalchemy import select
@@ -144,6 +145,10 @@ def build(settings):
                 "messages":saved.messages if saved else [],
                 "order_budget":saved.order_budget if saved else None}
 
+    @app.put("/api/profile")
+    def edit_profile(profile: Profile, store: Backend, clear_cart: bool = False):
+        return update_profile(store, profile, clear_cart)
+
     @app.delete("/api/history")
     def clear_history(store: Backend):
         if store.context:
@@ -246,10 +251,19 @@ def build(settings):
             async with lock:
                 memory.pop("last_reply", None)
                 memory["constraints"] = rules
+                proposal = memory.pop("proposal", None)
+                text = body.message.strip().casefold()
+                command = COMMAND.fullmatch(text)
                 try:
-                    result = await chat_turn(settings, token, body.message, memory, budget,
-                                             events.put_nowait if stream else None,
-                                             getattr(app.state, "observe", None), getattr(app.state, "model", None))
+                    if command:
+                        result = await run_in_threadpool(negotiate, engine, owner, int(command[1].replace(",","")),
+                                                         text.startswith("approve budget"), proposal, memory)
+                    else:
+                        result = await chat_turn(settings, token, body.message, memory, budget,
+                                                 events.put_nowait if stream else None,
+                                                 getattr(app.state, "observe", None), getattr(app.state, "model", None))
+                        if proposal and text in {"no","yes","confirm","cancel"}:
+                            result["reply"] = "Budget unchanged. Request a new amount if needed."
                 except (ExceptionGroup, asyncio.CancelledError) as exc:
                     memory.pop("pending", None)
                     if isinstance(exc, asyncio.CancelledError):

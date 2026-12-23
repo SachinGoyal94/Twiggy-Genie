@@ -8,12 +8,12 @@ export type Cart = {
   total:number
   eta_minutes:number
 }
-export type Message = {question:string, reply:string, trace:string[],picks?:Pick[],quantity?:number,swap?:boolean,confirm?:boolean}
-type Props = {token:string, initialCart:Cart, historyRows:Message[], onHistory:(rows:Message[])=>void}
+export type Message = {question:string, reply:string, trace:string[],picks?:Pick[],quantity?:number,swap?:boolean,confirm?:boolean,proposal?:number}
+type Props = {token:string, initialCart:Cart, historyRows:Message[], onHistory:(rows:Message[])=>void, defaultBudget:number, orderBudget?:number, onBusy:(value:boolean)=>void}
 type EventData =
   | {type:'tool',name:string}
   | {type:'preview',text:string,cart:Cart}
-  | {type:'done',reply:string,trace:string[],cart:Cart,picks?:Pick[],quantity?:number,swap?:boolean,confirm?:boolean,receipt?:Order}
+  | {type:'done',reply:string,trace:string[],cart:Cart,picks?:Pick[],quantity?:number,swap?:boolean,confirm?:boolean,receipt?:Order,proposal?:number,order_budget?:number}
   | {type:'error',message:string}
 
 const labels:Record<string,string> = {
@@ -40,7 +40,9 @@ async function* readEvents(response:Response):AsyncGenerator<EventData>{
   } finally {await reader.cancel()}
 }
 
-export default function Chat({token,initialCart,historyRows,onHistory}:Props){
+export default function Chat({token,initialCart,historyRows,onHistory,defaultBudget,orderBudget,onBusy}:Props){
+  const [limit,setLimit]=useState(orderBudget||defaultBudget)
+  const [changing,setChanging]=useState(false)
   const [past,setPast]=useState(historyRows)
   async function clearHistory(){
     if(!window.confirm('Delete your saved chat? Your cart and order history will stay available.'))return
@@ -77,6 +79,7 @@ export default function Chat({token,initialCart,historyRows,onHistory}:Props){
   const input = useRef<HTMLInputElement>(null)
   const recording = status==='recording'
   const busy = status!=='idle'
+  useEffect(()=>{onBusy(busy)},[busy,onBusy])
 
   function silence(){
     speech.current?.abort()
@@ -194,6 +197,9 @@ export default function Chat({token,initialCart,historyRows,onHistory}:Props){
           turn.trace=event.trace
           turn.picks=event.picks
           turn.confirm=event.confirm
+          turn.proposal=event.proposal
+          if(event.order_budget)setLimit(event.order_budget)
+          if(event.receipt||(!event.cart.items.length&&cart.items.length))setLimit(defaultBudget)
           turn.quantity=event.quantity
           turn.swap=event.swap
           const placed=event.receipt
@@ -222,7 +228,7 @@ export default function Chat({token,initialCart,historyRows,onHistory}:Props){
         setOrders(current=>current.length?current:active.length?active:history.slice(0,1))
         setRemembered(history.some(o=>o.status==='DELIVERED'))
       }).catch(()=>setError('Order history unavailable. Refresh to reconnect.'))
-    void send('show picks','')
+    if(!historyRows.length||!initialCart.items.length)void send('show picks','')
   },[token,initialCart])
 
   const last=messages.at(-1)
@@ -240,7 +246,16 @@ export default function Chat({token,initialCart,historyRows,onHistory}:Props){
       <h1>What are you <em>craving?</em></h1>
       <p>Tell me your budget, a favourite dish or how soon you want to eat.</p>
       <div className="shortcuts">{shortcuts.map(({text,icon:Icon})=>
-        <button key={text} disabled={busy} onClick={()=>send(text)}><Icon size={16}/>{text}</button>)}</div>
+        <button key={text} disabled={busy} onClick={()=>send(text)}><Icon size={16}/>{text}</button>)}
+        <button disabled={busy} onClick={()=>setChanging(!changing)} aria-expanded={changing}><Wallet size={16}/>Budget ₹{limit}</button></div>
+      {changing&&<form className="budgetForm" onSubmit={e=>{
+        e.preventDefault()
+        const value=new FormData(e.currentTarget).get('amount')
+        setChanging(false);void send('set budget '+value,'Change this order’s limit to ₹'+value)
+      }}>
+        <label>Limit for this order (₹)<input required name="amount" type="number" min={Math.max(1,cart.total)} max={1000000} defaultValue={limit}/></label>
+        <button disabled={busy}>Review change</button>
+      </form>}
     </div>
     {past.length>0&&<details className="past">
       <summary>Previous conversation · {past.length} {past.length===1?'message':'messages'}</summary>
@@ -258,6 +273,10 @@ export default function Chat({token,initialCart,historyRows,onHistory}:Props){
         {(m.question||!m.picks?.length) && <p aria-live="polite">{m.reply}</p>}
         {latest && m.picks && <Picks items={m.picks} send={send} quantity={m.quantity} swap={m.swap} disabled={busy}/>}
         {!latest && m.picks && <small>{m.picks.map(p=>p.name).join(' · ')}</small>}
+        {latest && m.proposal && <div className="actions">
+          <button className="accept" disabled={busy} onClick={()=>send('approve budget '+m.proposal,'Use ₹'+m.proposal+' for this order')}>Use ₹{m.proposal} this time</button>
+          <button disabled={busy} onClick={()=>send('no','Keep current budget')}>Keep current budget</button>
+        </div>}
         {latest && confirm && <div className="actions">
           <button className="accept" disabled={busy} onClick={()=>send('yes','Yes, confirm order')}>Yes, confirm ₹{cart.total}</button>
           <button disabled={busy} onClick={()=>send('no','No, keep my cart')}>Keep in cart</button>
