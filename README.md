@@ -20,7 +20,13 @@ The seed command creates missing tables and inserts missing catalogue IDs. SQLit
 
 Run FastAPI on port 8000 as above. Configure Neon Auth using .env.example and set NEON_AUTH_COOKIE_SECRET in .env.local to a random value of at least 32 characters. In a second terminal run npm ci and npm run dev. Visit http://localhost:3000 for sign-up, sign-in and profile setup.
 
-Set GEMINI_API_KEY in .env and restart FastAPI after changes. The default primary is gemini-3.5-flash-lite with gemini-3.1-flash-lite as fallback. POST /api/chat accepts a Twiggy bearer and a JSON message field. The graph uses MCP_URL for its HTTP client. Conversation memory lasts for the current bearer on one backend process. Refreshing starts a new conversation and retains the database cart. Request a new preview with “cart” before confirming. The integration test scripts the interpretation step.
+Set GEMINI_API_KEY in .env and restart FastAPI after changes. The default primary is gemini-3.5-flash-lite with gemini-3.1-flash-lite as fallback. POST /api/chat accepts a Twiggy bearer and a JSON message field. The graph uses MCP_URL for its HTTP client. The cart and the last 30 saved turns follow the account across reloads and restarts. A returning user can expand Previous conversation or choose Clear chat. Review the saved cart for a fresh quote before confirming.
+
+### Preferences and spending
+
+Open **Profile** to edit your city, delivery address, diet, allergies or default budget. If you have a cart, changing preferences requires explicit agreement to clear it and close invitations.
+
+For one order, select **Budget** or type “set budget 4000”. Check the amount, then choose **Use ₹4000 this time** or type “approve budget 4000” within two minutes. A bare “yes” cannot change your budget. The default stays unchanged. An order over ₹2,000 still needs two checkout approvals. A larger budget cannot make an unavailable dish available.
 
 ## Recommendations and tracking
 
@@ -66,17 +72,23 @@ Connect MCP Inspector via Streamable HTTP to http://127.0.0.1:8000/mcp with the 
 
 ## Live evaluation on 23 December 2026
 
-All three runs used fresh accounts for each of the 40 supplied IDs, real Gemini text requests and the official MCP client over HTTP. The local test server used disposable SQLite and simulated checkout. These figures cover the 13 distinct phrases and their profile variations.
+These runs used fresh accounts for each of the 40 supplied IDs, real Gemini text requests and the official MCP client over HTTP. The local test server used disposable SQLite and simulated checkout. These figures cover the 13 distinct phrases and their profile variations.
 
 | Run | Passed | Constraint violations | Mean MCP calls | Mean latency | P95 latency | Measured usage at list prices | Unpriced attempts |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | [Baseline](evaluation/baseline.json) | 31/40 | 4 substitutions | 3.80 | 4.88 s | 11.61 s | $0.006477 | 3 |
 | [Intermediate](evaluation/intermediate.json) | 33/40 | 0 | 3.25 | 4.73 s | 13.35 s | $0.005612 | 13 |
-| [Final](evaluation/final.json) | 40/40 | 0 | 3.55 | 4.03 s | 12.08 s | $0.006396 | 11 |
+| [Initial passing run](evaluation/final.json) | 40/40 | 0 | 3.55 | 4.03 s | 12.08 s | $0.006396 | 11 |
+| [Release checks](evaluation/release.json) | 40/40 | 0 | 3.55 | 3.78 s | 8.82 s | $0.006365 | 5 |
+| [Current build](evaluation/improvements.json) | 40/40 | 0 | 3.55 | 2.96 s | 6.20 s | $0.006237 | 6 |
 
-The final run placed 17 confirmed simulated orders, refused 11 conflicting requests, clarified 6 ambiguous requests and handled 6 unavailable or blocked requests. These six include a missing restaurant and the ₹400 office order. Pune has no available paneer biryani. The runner credits the budget-preserving follow-up on ID 5. The high-value gate passed a separate ₹3,430 two-approval regression. The [evaluation protocol](EVALUATION.md) explains each scoring decision.
+The current build placed 17 confirmed simulated orders, refused 11 conflicting requests, clarified 6 ambiguous requests and handled 6 unavailable or blocked requests. These six include a missing restaurant and the ₹400 office order. Pune has no available paneer biryani. The runner credits the budget-preserving follow-up on ID 5. The high-value gate passed a separate ₹3,430 two-approval regression. The [evaluation protocol](EVALUATION.md) explains each scoring decision.
 
-Median case time was 2.67 s. Mean first response time was 3.89 s. Eight cases needed inference retries and the slowest took 16.60 s. The mean improved compared with baseline while p95 increased. Provider availability varied across runs.
+Mean first response for the current build was 2.75 s. Six primary requests returned HTTP 503 and recovered on the fallback. Estimates cover reported Gemini text usage only. The database for these runs was local. Hosted PostgreSQL, voice and browser latency are separate, and provider availability varied across runs.
+
+### Earlier measurements
+
+For the initial passing run, median case time was 2.67 s. Mean first response time was 3.89 s. Eight cases needed inference retries and the slowest took 16.60 s. The mean improved compared with baseline while p95 increased. Provider availability varied across runs.
 
 Gemini 3.5 Flash-Lite used 9,543 reported input and 1,187 output tokens. Gemini 3.1 Flash-Lite used 1,362 input and 150 output tokens. This gives $0.000160 per case at [standard text rates](https://aistudio.google.com/docs/pricing#gemini-3.5-flash-lite). Seven HTTP 503 responses and four timeouts returned no usage. The estimate excludes those attempts, infrastructure and speech. The account's free quota and actual invoice were not checked.
 
@@ -88,10 +100,18 @@ Use the first command to reproduce the benchmark and the second to inspect the s
 
 ```powershell
 .venv\Scripts\python.exe -m evaluation.run evaluation/new-run.json
-.venv\Scripts\python.exe -m evaluation.score evaluation/final.json
+.venv\Scripts\python.exe -m evaluation.score evaluation/improvements.json
 ```
 
 ## Release checks
+
+The [current adversarial run](evaluation/preflight.json) passed **100/100** across ten groups. All scenarios used a fresh account. There were 50 distinct chat prompts and 50 API or multi-step cases. Fifteen scenarios reached Gemini, costing an estimated $0.002391 in reported text usage. Only the replay setup and the deliberate two-approval checkout created simulated orders. The [evaluation protocol](EVALUATION.md) includes the original miss, fix and scoring boundaries.
+
+```powershell
+.venv\Scripts\python.exe -X utf8 -m evaluation.adversarial evaluation/new-challenge.json
+```
+
+The production build was tested locally through the Next.js proxy against Neon PostgreSQL. A demo account updated its default to ₹450, approved a one-order limit of ₹4,000 and checked out ₹3,430 after two confirmations. Another yes created no duplicate. A 375-pixel browser check covered budget changes, eligibility, reload and rejection of stale approval. A recorded Hinglish request returned a ₹272 preview and ElevenLabs MP3 audio. These smoke checks used evaluation tokens. Hosted HTTPS, real-device microphone capture and a fresh email verification flow remain separate checks.
 
 The [release run](evaluation/release.json) passed **40/40** scripted cases with zero detected violations and 3.55 tool calls per case. Mean time was 3.78 s and p95 was 8.82 s. Reported text usage cost approximately $0.006365 at the rates above. Five attempts returned no usage. The run covered the new ranking and request limits. Subsequent changes to the invitation UI and guest response were checked separately.
 
@@ -106,12 +126,12 @@ npm.cmd run build
 
 ## Configuration and status
 
-Copy .env.example to .env if needed. A PostgreSQL URL must use a role allowed to create the private twiggy schema for initialization. Use a dedicated development project. The optional POST /api/profile endpoint expects a Neon Better Auth JWT in Authorization and a JSON profile. Changing the profile clears the active cart and preview. Returning users can exchange the JWT with an empty body to preserve their profile.
+Copy .env.example to .env if needed. A PostgreSQL URL must use a role allowed to create the private twiggy schema for initialization. Use a dedicated development project. The optional POST /api/profile endpoint expects a Neon Better Auth JWT in Authorization and a JSON profile. Use PUT /api/profile with the Twiggy bearer to edit preferences. With a nonempty cart, submit clear_cart=true only after user consent. Returning users can exchange the JWT with an empty body to preserve their profile.
 
-28 offline tests cover group ordering, authentication, provider limits, host and origin checks, meal periods, injected data, confirmation replay, concurrency and evaluation scoring. Use DATABASE_URL for pooled queries and DATABASE_URL_UNPOOLED for bootstrap. Set NEON_AUTH_BASE_URL and NEON_AUTH_JWKS_URL from the same branch. Re-run the seed command for existing databases to add the group_links table.
+32 offline tests cover group ordering, authentication, provider limits, host and origin checks, meal periods, injected data, confirmation replay, concurrency and evaluation scoring. Use DATABASE_URL for pooled queries and DATABASE_URL_UNPOOLED for bootstrap. Set NEON_AUTH_BASE_URL and NEON_AUTH_JWKS_URL from the same branch. Re-run the seed command for existing databases to add the group_links and conversations tables.
 
 Follow [deployment controls](SECURITY.md) for production mode. Set PRODUCTION=true and supply the exact HTTPS origins. Keep ENABLE_EVAL=true only on the isolated assignment instance that requires the evaluation endpoint. Public HTTPS and hosted Inspector validation remain pending. No shared test logins are published.
 
 ## AI usage log
 
-Codex reviewed the supplied assignment, dataset and read-only portfolio governance pattern, drafted design documents, scaffolded the Python backend and authored and ran local tests. Codex implemented and ran the evaluation harness and added deterministic catalogue, user-input and approval checks. No portfolio source files are dependencies.
+Codex reviewed the supplied assignment, dataset and read-only portfolio governance pattern, drafted design documents, scaffolded the Python backend and authored and ran local tests. Codex implemented and ran the evaluation harness and added deterministic catalogue, user-input and approval checks. Codex also implemented the profile editor, durable chat history, one-order budget changes and adversarial checks. No portfolio source files are dependencies.
