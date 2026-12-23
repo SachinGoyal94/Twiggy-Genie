@@ -14,7 +14,7 @@ from mcp.client.streamable_http import streamable_http_client
 from pydantic import BaseModel, ConfigDict, Field
 
 from .models import Allergen
-from .guardrails import OVERRIDE, grounded, normal, untracked_exclusion
+from .guardrails import OVERRIDE, grounded, normal, priced_request, untracked_exclusion
 
 
 class Intent(BaseModel):
@@ -178,6 +178,8 @@ def workflow(call, parse, budget, emit=None):
             intent = Intent(action="recommend", spicy=True)
         elif text == "under ₹250":
             intent = Intent(action="recommend", budget=249)
+        elif request := priced_request(text):
+            intent = Intent(**request)
         else:
             intent = grounded(text, await parse(text))
         hindi = intent.hinglish or bool(re.search("[ऀ-ॿ]", text))

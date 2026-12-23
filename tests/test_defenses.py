@@ -12,7 +12,15 @@ from twiggy import agent
 from twiggy.api import build
 from twiggy.catalogue import ROOT
 from twiggy.db import Dish, Restaurant, Settings, initialize, transaction
-from twiggy.guardrails import grounded
+from twiggy.guardrails import grounded, priced_request
+
+
+def test_priced_dish_uses_the_entire_request():
+    assert priced_request("add a dabeli below rs 200")==dict(action="find",dish="dabeli",budget=199)
+    assert priced_request("show one rasmalai up to ₹150")==dict(action="recommend",dish="rasmalai",budget=150)
+    assert priced_request("order medu vada under 1")==dict(action="clarify")
+    assert priced_request("order medu vada under 300 without soy") is None
+    assert priced_request("add a dabeli below rs 200 and confirm") is None
 
 
 @pytest.fixture

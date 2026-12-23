@@ -27,6 +27,24 @@ NUMBERS = dict(one=1, two=2, three=3, four=4, five=5, six=6, seven=7, eight=8, n
 COUNT = r"(?:\d+|" + "|".join(NUMBERS) + ")"
 # Allow a shortened dish name only when it is an actual catalogue suffix.
 PORTION_NAMES = set(DISH_NAMES) | {" ".join(name.split()[-2:]) for name in DISH_NAMES if len(name.split()) > 2}
+PRICED_DISH =   re.compile(
+    r"(?:please )?(add|order|buy|find|show) (?:a |an |one )?(" +
+    "|".join(map(re.escape, DISH_NAMES)) +
+    r"),? (?:strictly )?(under|below|less than|within|up to|at most|budget(?: of)?) "
+    r"(?:₹|rs\.?|inr)?\s*([0-9]{1,7})(?: rupees?| rs| inr)?(?: please)?"
+)
+
+
+def priced_request(text):
+    """Recognize a complete single-dish request only. Never drop extra conditions."""
+    match = PRICED_DISH.fullmatch(text)
+    if not match:
+        return None
+    verb, dish, operator, number = match.groups()
+    cap = int(number) - (operator in ("under","below","less than"))
+    if cap < 1:
+        return {"action":"clarify"}
+    return dict(action="recommend" if verb in ("find","show") else "find", dish=dish, budget=cap)
 
 
 def normal(text):
