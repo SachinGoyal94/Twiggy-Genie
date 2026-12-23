@@ -7,7 +7,7 @@ from statistics import mean
 
 from sqlalchemy import select
 
-from .db import Account, Dish, Order, Restaurant
+from .db import Account, Dish, GroupLink, Order, Restaurant
 from .catalogue import DISHES, RESTAURANTS, approved
 from .models import Cart, Checkout, Edit, Filters, Item, Line, Listing, Menu, Pick, Preview, Profile, Receipt, Results
 
@@ -199,6 +199,11 @@ class Commerce:
         return Cart(items=lines, total=sum(i.price*i.quantity for i in lines),
                     eta_minutes=max((i.eta_minutes for i in lines), default=0))
 
+    def close_group(self):
+        link = self.session.get(GroupLink, self.user.id)
+        if link:
+            self.session.delete(link)
+
     def edit(self, edit: Edit):
         quantities = dict(self.user.cart)
         key = edit.dish_id
@@ -222,6 +227,8 @@ class Commerce:
             raise Rejected("That price changed. Refresh your recommendations.")
         if result.total > min(self.profile.budget, edit.max_total or self.profile.budget):
             raise Rejected("Over budget. Revise the budget or choose a cheaper cart.")
+        if not quantities or edit.operation == "swap":
+            self.close_group()
         self.user.cart = quantities
         self.user.preview = None
         return result
@@ -259,6 +266,7 @@ class Commerce:
                       snapshot={**cart.model_dump(), "address": self.profile.address})
         self.session.add(order)
         self.session.flush()
+        self.close_group()
         self.user.cart = {}
         self.user.preview = None
         return self.track(order.id)

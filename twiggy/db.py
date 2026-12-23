@@ -71,6 +71,15 @@ class Token(Base):
     expires: Mapped[int]
 
 
+class GroupLink(Base):
+    __tablename__ = "group_links"
+    owner: Mapped[str] = mapped_column(ForeignKey("accounts.id"), primary_key=True)
+    digest: Mapped[str] = mapped_column(String(64), unique=True)
+    restaurant: Mapped[str]
+    expires: Mapped[int]
+    rules: Mapped[dict] = mapped_column(JSON)
+
+
 class Order(Base):
     __tablename__ = "orders"
     id: Mapped[str] = mapped_column(primary_key=True, default=identifier)
@@ -83,6 +92,7 @@ class Order(Base):
 def issue(session, account):
     session.flush()
     session.execute(delete(Token).where(Token.expires <= int(time.time())))
+    session.execute(delete(GroupLink).where(GroupLink.expires <= int(time.time())))
     token = "tg_" + secrets.token_urlsafe(32)
     session.add(Token(digest=digest(token), owner=account.id, expires=int(time.time()) + 3600))
     return {"token": token}

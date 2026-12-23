@@ -14,13 +14,14 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.exceptions import RequestValidationError
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from .security import Ingress, Limits, transport
+from .groups import Join, Contribution, guest, share
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from mcp.server.fastmcp import FastMCP
 from sqlalchemy import select
 from starlette.concurrency import run_in_threadpool
 
 from .commerce import Commerce, Rejected, receipt
-from .db import Account, Order, Settings, Token, database, digest, issue, transaction
+from .db import Account, GroupLink, Order, Settings, Token, database, digest, issue, transaction
 from .models import Allergen, Cart, Checkout, Edit, Filters, Menu, Preview, Profile, Receipt, Results
 
 bearer = HTTPBearer()
@@ -105,6 +106,9 @@ def build(settings):
                 account.profile = profile.model_dump()
                 account.cart = {}
                 account.preview = None
+                link = session.get(GroupLink, account.id)
+                if link:
+                    session.delete(link)
             return {**issue(session, account), "profile": account.profile}
 
     def authenticate(token):
@@ -126,6 +130,48 @@ def build(settings):
     Backend = Annotated[Commerce, Depends(service)]
 
     conversations = {}
+
+    @app.post("/api/group")
+    async def invite(credentials: HTTPAuthorizationCredentials = Depends(bearer)):
+        token = credentials.credentials
+        owner, _, _ = await run_in_threadpool(chat_identity, token)
+        def create(rules):
+            with transaction(engine) as session:
+                return share(Commerce(session, owner), rules)
+        entry = conversations.get((owner, digest(token)))
+        if entry is None:
+            return await run_in_threadpool(create, {})
+        _, lock, memory = entry
+        async with lock:
+            result = await run_in_threadpool(create, memory.get("constraints", {}))
+            memory.pop("pending", None)
+            return result
+
+    @app.get("/api/group")
+    def host_status(store: Backend):
+        link = store.session.get(GroupLink, store.user.id)
+        return {"expires":link.expires if link and link.expires > time.time() else None,
+                "cart":store.cart()}
+
+    @app.delete("/api/group")
+    def close_group(store: Backend):
+        store.close_group()
+        return store.cart()
+
+    def join_group(body, token):
+        visitor = authenticate(token)
+        if not visitor:
+            raise HTTPException(401, "Session expired")
+        with transaction(engine) as session:
+            return guest(session, visitor, body)
+
+    @app.post("/api/group/menu")
+    def group_menu(body: Join, credentials: HTTPAuthorizationCredentials = Depends(bearer)):
+        return join_group(body, credentials.credentials)
+
+    @app.post("/api/group/add")
+    def group_add(body: Contribution, credentials: HTTPAuthorizationCredentials = Depends(bearer)):
+        return join_group(body, credentials.credentials)
 
     def chat_identity(token):
         with transaction(engine) as session:
