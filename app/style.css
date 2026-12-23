@@ -130,6 +130,11 @@ aside {position:sticky;top:16px;align-self:start;max-height:calc(100dvh - 32px);
  .meta {margin:8px 0}
 }
 .grid article:has(.picks) .dock {position:static}
+.past {margin-top:20px;padding:12px 16px;background:#f7f1e9;border-radius:16px;font-size:14px;overflow-wrap:anywhere}
+.past summary {cursor:pointer;font-weight:600}
+.past[open] summary {margin-bottom:10px}
+.past[open] {max-height:340px;overflow:auto}
+.clearChat {font-size:13px;margin-top:12px;color:#825f4d}
 .group h2 {font-size:18px}
 .group p,.group [role=status],.guest p {font-size:14px;line-height:1.55;margin:10px 0}
 .group input {margin:0 0 12px;padding:10px;font-size:13px}

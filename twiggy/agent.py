@@ -216,6 +216,7 @@ def workflow(call, parse, budget, emit=None):
                      eta=min(previous.get("eta",1440), intent.eta if intent.eta is not None else 1440))
         if cap < 1 or rules["eta"] < 1:
             return {"reply":"What budget and delivery time should I use?"}
+        conditions = dict(veg=rules["veg"], jain=rules["jain"], exclude=excluded, max_eta=rules["eta"])
         if intent.action not in ("remove", "swap") and any(
             set(line["allergens"]).intersection(excluded)
             or (rules["veg"] or rules["jain"]) and line["veg_type"] != "veg"
@@ -231,7 +232,7 @@ def workflow(call, parse, budget, emit=None):
                         else f"That would cost ₹{total}, over your ₹{cap} budget. Would you like fewer?"}
             operation = "set" if intent.action == "quantity" else "remove"
             updated = await call("add_to_cart", operation=operation, dish_id=line["id"],
-                                 quantity=intent.quantity, max_total=cap)
+                                 quantity=intent.quantity, max_total=cap, conditions=conditions)
             return {"cart":updated, "constraints":rules} if updated["items"] else {
                 "cart":updated, "constraints":{}, "reply":"Removed. Your cart is empty."}
 
@@ -283,7 +284,7 @@ def workflow(call, parse, budget, emit=None):
             updated = await call("add_to_cart", dish_id=picks[0]["id"], quantity=intent.quantity,
                                  operation="swap" if swap else "add", replace_id=lines[0]["id"] if swap else None,
                                  expected_quantity=lines[0]["quantity"] if swap else None,
-                                 expected_price=picks[0]["price"], max_total=cap)
+                                 expected_price=picks[0]["price"], max_total=cap, conditions=conditions)
             return {"cart":updated, "constraints":rules}
         if hi:
             return {"reply":f"₹{cap} के budget और preferences में कोई match नहीं मिला। कौन सी दूसरी dish देखें?"}

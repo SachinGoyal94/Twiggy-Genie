@@ -4,7 +4,7 @@ import { useState, useEffect, FormEvent } from 'react'
 import { createAuthClient } from '@neon/auth/next'
 import Image from 'next/image'
 import { ArrowRight, Soup, Eye, EyeOff, LockKeyhole, Mail, LogOut, MapPin } from 'lucide-react'
-import Chat, { type Cart } from './Chat'
+import Chat, { type Cart, type Message } from './Chat'
 import {Guest} from './Group'
 import photo from './biryani.png'
 
@@ -30,6 +30,13 @@ export default function Page() {
   const login = mode === 'login'
   const [token,setToken] = useState('')
   const [cart,setCart] = useState<Cart>()
+  const [historyRows,setHistoryRows] = useState<Message[]>([])
+  async function restore(key:string){
+    const session=await request('session',key,undefined,'GET')
+    setHistoryRows(session.messages)
+    setCart(session.cart)
+    setCity(session.profile.city)
+  }
   const [city,setCity] = useState('')
   const [demo,setDemo] = useState(false)
   const [invite,setInvite] = useState('')
@@ -44,12 +51,10 @@ export default function Page() {
     setBusy(true)
     try {
       const demoToken=saved || (await request('eval/token','',{city:'Bengaluru',budget:500,diet:'veg',allergens:['peanut']})).token
-      const cart=await request('cart',demoToken,undefined,'GET')
+      await restore(demoToken)
       sessionStorage.setItem('twiggy-demo',demoToken)
       setToken(demoToken)
-      setCart(cart)
       setDemo(true)
-      setCity('Bengaluru')
       setError('')
       setMode('chat')
     } catch {
@@ -64,8 +69,7 @@ export default function Page() {
     const session = await request('profile', jwt.data.token, profile)
     if (session.needs_profile) return setMode('profile')
     setToken(session.token)
-    setCity(session.profile.city)
-    setCart(await request('cart',session.token,undefined,'GET'))
+    await restore(session.token)
     setMode('chat')
   }
 
@@ -139,7 +143,7 @@ export default function Page() {
     <header>{brand}<span><MapPin size={16}/>{city}</span><button onClick={logout}><LogOut size={17}/>{demo?'Exit demo':'Sign out'}</button></header>
     {error && <p role="alert">{error}</p>}
     {invite?<Guest token={token} invite={invite} leave={()=>{history.replaceState(null,'',location.pathname);setInvite('')}}/>:
-      cart && <Chat token={token} initialCart={cart}/>}
+      cart && <Chat token={token} initialCart={cart} historyRows={historyRows} onHistory={setHistoryRows}/>}
     </main>
 
   return <main className="auth"><div className="hero"><Image src={photo} alt="Paneer biryani with mint and lime" fill priority sizes="(max-width: 760px) 100vw, 50vw"/></div>

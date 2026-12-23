@@ -89,6 +89,7 @@ class Edit(Strict):
     expected_quantity: int | None = Field(None, ge=1, le=100)
     expected_price: int | None = Field(None, gt=0)
     max_total: int | None = Field(None, gt=0)
+    conditions: Filters | None = None
 
 
 class Line(Item):

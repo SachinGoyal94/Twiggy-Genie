@@ -8,8 +8,8 @@ export type Cart = {
   total:number
   eta_minutes:number
 }
-type Message = {question:string, reply:string, trace:string[],picks?:Pick[],quantity?:number,swap?:boolean,confirm?:boolean}
-type Props = {token:string, initialCart:Cart}
+export type Message = {question:string, reply:string, trace:string[],picks?:Pick[],quantity?:number,swap?:boolean,confirm?:boolean}
+type Props = {token:string, initialCart:Cart, historyRows:Message[], onHistory:(rows:Message[])=>void}
 type EventData =
   | {type:'tool',name:string}
   | {type:'preview',text:string,cart:Cart}
@@ -40,7 +40,16 @@ async function* readEvents(response:Response):AsyncGenerator<EventData>{
   } finally {await reader.cancel()}
 }
 
-export default function Chat({token,initialCart}:Props){
+export default function Chat({token,initialCart,historyRows,onHistory}:Props){
+  const [past,setPast]=useState(historyRows)
+  async function clearHistory(){
+    if(!window.confirm('Delete your saved chat? Your cart and order history will stay available.'))return
+    try{
+      const response=await fetch('/commerce/history',{method:'DELETE',headers:{Authorization:'Bearer '+token}})
+      if(!response.ok)throw Error()
+      setPast([]);onHistory([]);setMessages([])
+    }catch{setError('Could not clear chat. Please try again.')}
+  }
   const [cart,setCart] = useState(initialCart)
   const [messages,setMessages] = useState<Message[]>([])
   const groupChanged=useCallback((next:Cart)=>{
@@ -233,6 +242,11 @@ export default function Chat({token,initialCart}:Props){
       <div className="shortcuts">{shortcuts.map(({text,icon:Icon})=>
         <button key={text} disabled={busy} onClick={()=>send(text)}><Icon size={16}/>{text}</button>)}</div>
     </div>
+    {past.length>0&&<details className="past">
+      <summary>Previous conversation · {past.length} {past.length===1?'message':'messages'}</summary>
+      <small>Saved for this account. Review the current cart for a new quote.</small>
+      {past.map((m,i)=><div className="turn" key={i}><p className="question">{m.question}</p><p>{m.reply}</p></div>)}
+    </details>}
     {messages.map((m,i)=>{
       const latest=i===messages.length-1
       if(!m.question && !latest) return null
@@ -258,6 +272,7 @@ export default function Chat({token,initialCart}:Props){
     })}
     {remembered && !cart.items.length && !busy && !last?.picks?.some(p=>p.past_orders) &&
       <button className="memory" onClick={()=>send('My usual')}><RotateCcw size={15}/> See past favourites</button>}
+    {(past.length>0||messages.some(m=>m.question))&&<button className="clearChat" disabled={busy} onClick={clearHistory}><Trash2 size={14}/>Clear chat</button>}
     <div ref={bottom} className="anchor"/>
     <div className="dock">
       {error && <p role="alert">{error}</p>}

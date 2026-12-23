@@ -64,6 +64,14 @@ class Account(Base):
     preview: Mapped[dict | None] = mapped_column(JSON(none_as_null=True))
 
 
+class Conversation(Base):
+    __tablename__ = "conversations"
+    owner: Mapped[str] = mapped_column(ForeignKey("accounts.id"), primary_key=True)
+    messages: Mapped[list] = mapped_column(JSON, default=list)
+    rules: Mapped[dict] = mapped_column(JSON, default=dict)
+    order_budget: Mapped[int | None]
+
+
 class Token(Base):
     __tablename__ = "tokens"
     digest: Mapped[str] = mapped_column(String(64), primary_key=True)

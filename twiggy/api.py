@@ -21,7 +21,7 @@ from sqlalchemy import select
 from starlette.concurrency import run_in_threadpool
 
 from .commerce import Commerce, Rejected, receipt
-from .db import Account, GroupLink, Order, Settings, Token, database, digest, issue, transaction
+from .db import Account, Conversation, GroupLink, Order, Settings, Token, database, digest, issue, transaction
 from .models import Allergen, Cart, Checkout, Edit, Filters, Menu, Preview, Profile, Receipt, Results
 
 bearer = HTTPBearer()
@@ -103,6 +103,12 @@ def build(settings):
                 account = Account(subject=subject, profile=profile.model_dump())
                 session.add(account)
             elif profile is not None and account.profile != profile.model_dump():
+                if account.cart:
+                    raise HTTPException(409, "Edit your profile in the app to review your cart first.")
+                saved = session.get(Conversation, account.id)
+                if saved:
+                    saved.rules = {}
+                    saved.order_budget = None
                 account.profile = profile.model_dump()
                 account.cart = {}
                 account.preview = None
@@ -131,19 +137,45 @@ def build(settings):
 
     conversations = {}
 
+    @app.get("/api/session")
+    def bootstrap(store: Backend):
+        saved = store.context
+        return {"profile":store.user.profile, "cart":store.cart(),
+                "messages":saved.messages if saved else [],
+                "order_budget":saved.order_budget if saved else None}
+
+    @app.delete("/api/history")
+    def clear_history(store: Backend):
+        if store.context:
+            store.context.messages = []
+        store.user.preview = None
+        return {"ok":True}
+
+    def remember(owner, message, result):
+        if message.strip().casefold() == "show picks":
+            return
+        with transaction(engine) as session:
+            session.scalar(select(Account).where(Account.id == owner).with_for_update())
+            saved = session.get(Conversation, owner)
+            turn = dict(question=message, reply=result["reply"], trace=result["trace"])
+            if saved:
+                saved.messages = [*saved.messages[-29:], turn]
+            else:
+                session.add(Conversation(owner=owner, messages=[turn]))
+
     @app.post("/api/group")
     async def invite(credentials: HTTPAuthorizationCredentials = Depends(bearer)):
         token = credentials.credentials
-        owner, _, _ = await run_in_threadpool(chat_identity, token)
+        owner, _, _, rules = await run_in_threadpool(chat_identity, token)
         def create(rules):
             with transaction(engine) as session:
                 return share(Commerce(session, owner), rules)
         entry = conversations.get((owner, digest(token)))
         if entry is None:
-            return await run_in_threadpool(create, {})
+            return await run_in_threadpool(create, rules)
         _, lock, memory = entry
         async with lock:
-            result = await run_in_threadpool(create, memory.get("constraints", {}))
+            result = await run_in_threadpool(create, rules)
             memory.pop("pending", None)
             return result
 
@@ -175,14 +207,17 @@ def build(settings):
 
     def chat_identity(token):
         with transaction(engine) as session:
-            record = session.get(Token, digest(token))
-            if not record or record.expires <= time.time():
+            row = session.execute(select(Token, Account.profile, Conversation.order_budget, Conversation.rules)
+                .join(Account, Account.id == Token.owner).outerjoin(Conversation, Conversation.owner == Account.id)
+                .where(Token.digest == digest(token), Token.expires > time.time())).first()
+            if not row:
                 raise HTTPException(401, "Session expired")
-            return record.owner, session.get(Account, record.owner).profile["budget"], record.expires
+            record, profile, override, rules = row
+            return record.owner, override or profile["budget"], record.expires, rules or {}
 
     async def conversation(request: Request, credentials: HTTPAuthorizationCredentials = Depends(bearer)):
         token = credentials.credentials
-        owner, budget, expires = await run_in_threadpool(chat_identity, token)
+        owner, budget, expires, rules = await run_in_threadpool(chat_identity, token)
         voice = request.url.path.startswith("/api/voice/")
         category = "voice" if voice else "chat"
         max_calls = settings.voice_per_minute if voice else settings.chat_per_minute
@@ -196,7 +231,7 @@ def build(settings):
             latest = await run_in_threadpool(latest_order, owner)
             conversations.setdefault(key, (expires, asyncio.Lock(), {"order":latest} if latest else {}))
         _, lock, memory = conversations[key]
-        return token, budget, lock, memory
+        return token, budget, lock, memory, owner, rules
 
     def latest_order(owner):
         with transaction(engine) as session:
@@ -204,12 +239,13 @@ def build(settings):
 
     @app.post("/api/chat")
     async def chat(body: ChatMessage, stream: bool = False, context=Depends(conversation)):
-        token, budget, lock, memory = context
+        token, budget, lock, memory, owner, rules = context
         events = asyncio.Queue()
 
         async def execute():
             async with lock:
                 memory.pop("last_reply", None)
+                memory["constraints"] = rules
                 try:
                     result = await chat_turn(settings, token, body.message, memory, budget,
                                              events.put_nowait if stream else None,
@@ -220,6 +256,7 @@ def build(settings):
                         raise
                     raise HTTPException(502, "Review your cart before retrying.") from None
                 memory["last_reply"] = result["reply"]
+                await run_in_threadpool(remember, owner, body.message, result)
                 return result
 
         if not stream:
@@ -258,7 +295,7 @@ def build(settings):
 
     @app.post("/api/voice/reply")
     async def voice_output(context=Depends(conversation)):
-        _, _, lock, memory = context
+        _, _, lock, memory, *_ = context
         async with lock:
             reply = memory.get("last_reply")
             if not reply:
@@ -374,11 +411,13 @@ def build(settings):
     @mcp.tool()
     def add_to_cart(dish_id: str, quantity: int = 1, operation: Literal["add","set","remove","swap"] = "add",
                     replace_id: str | None = None, max_total: int | None = None,
-                    expected_quantity: int | None = None, expected_price: int | None = None) -> Cart:
+                    expected_quantity: int | None = None, expected_price: int | None = None,
+                    conditions: Filters | None = None) -> Cart:
         """Edit the cart. For swap supply replace_id. Include the user's explicit total cap."""
         return run(Commerce.edit, Edit(dish_id=dish_id, quantity=quantity, operation=operation,
                                       replace_id=replace_id, max_total=max_total,
-                                      expected_quantity=expected_quantity, expected_price=expected_price))
+                                      expected_quantity=expected_quantity, expected_price=expected_price,
+                                      conditions=conditions))
 
     @mcp.tool()
     def view_cart() -> Cart:

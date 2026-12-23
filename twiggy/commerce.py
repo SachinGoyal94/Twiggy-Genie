@@ -7,7 +7,7 @@ from statistics import mean
 
 from sqlalchemy import select
 
-from .db import Account, Dish, GroupLink, Order, Restaurant
+from .db import Account, Conversation, Dish, GroupLink, Order, Restaurant
 from .catalogue import DISHES, RESTAURANTS, approved
 from .models import Cart, Checkout, Edit, Filters, Item, Line, Listing, Menu, Pick, Preview, Profile, Receipt, Results
 
@@ -61,10 +61,15 @@ def receipt(order):
 class Commerce:
     def __init__(self, session, owner):
         self.session = session
-        self.user = session.scalar(select(Account).where(Account.id == owner).with_for_update())
-        if not self.user:
+        row = session.execute(select(Account, Conversation).outerjoin(
+            Conversation, Conversation.owner == Account.id
+        ).where(Account.id == owner).with_for_update(of=Account)).first()
+        if not row:
             raise Rejected("Unknown account")
+        self.user, self.context = row
         self.profile = Profile.model_validate(self.user.profile)
+        if self.context and self.context.order_budget:
+            self.profile.budget = self.context.order_budget
         rows = session.scalars(select(Restaurant).where(Restaurant.city == self.profile.city))
         self.local = {r.id: {**RESTAURANTS[r.id], **{k: r.data[k] for k in ("is_open","rating","lat","lng")}}
                       for r in rows if approved(r, RESTAURANTS) and r.data["city"] == r.city}
@@ -188,8 +193,9 @@ class Commerce:
         if quantities is None:
             quantities = self.user.cart
         lines = []
+        dishes = {d.id:d for d in self.session.scalars(select(Dish).where(Dish.id.in_(quantities)))} if quantities else {}
         for dish_id, count in sorted(quantities.items()):
-            row = self.session.get(Dish, dish_id)
+            row = dishes.get(dish_id)
             if (not row or not approved(row, DISHES) or row.restaurant_id != row.data["restaurant_id"]
                     or not allowed(self.profile, row.data)):
                 raise Rejected("Dish unavailable or conflicts with your diet or allergens")
@@ -203,6 +209,13 @@ class Commerce:
         link = self.session.get(GroupLink, self.user.id)
         if link:
             self.session.delete(link)
+
+    def reset_order(self):
+        self.close_group()
+        self.user.preview = None
+        if self.context:
+            self.context.rules = {}
+            self.context.order_budget = None
 
     def edit(self, edit: Edit):
         quantities = dict(self.user.cart)
@@ -225,9 +238,26 @@ class Commerce:
             line.id == key and line.price == edit.expected_price for line in result.items
         ):
             raise Rejected("That price changed. Refresh your recommendations.")
-        if result.total > min(self.profile.budget, edit.max_total or self.profile.budget):
+        rules = self.context.rules if self.context else {}
+        cap = min(self.profile.budget, rules.get("cap", self.profile.budget), edit.max_total or self.profile.budget)
+        if result.total > cap:
             raise Rejected("Over budget. Revise the budget or choose a cheaper cart.")
-        if not quantities or edit.operation == "swap":
+        conditions = edit.conditions or Filters()
+        veg = rules.get("veg", False) or conditions.veg
+        jain = rules.get("jain", False) or conditions.jain
+        exclude = set(rules.get("exclude", [])) | set(conditions.exclude)
+        eta = min(rules.get("eta",1440), conditions.max_eta or 1440)
+        if any((veg or jain) and line.veg_type != "veg" or jain and not line.jain_friendly
+               or exclude.intersection(line.allergens) or line.eta_minutes > eta for line in result.items):
+            raise Rejected("The cart conflicts with the current order requirements.")
+        if quantities and (edit.conditions or edit.max_total):
+            if self.context is None:
+                self.context = Conversation(owner=self.user.id)
+                self.session.add(self.context)
+            self.context.rules = dict(veg=veg, jain=jain, exclude=sorted(exclude), cap=cap, eta=eta)
+        if not quantities:
+            self.reset_order()
+        elif edit.operation == "swap":
             self.close_group()
         self.user.cart = quantities
         self.user.preview = None
@@ -235,7 +265,9 @@ class Commerce:
 
     def preview(self, approved_id=None):
         cart = self.cart()
-        if not cart.items or cart.total > self.profile.budget:
+        rules = self.context.rules if self.context else {}
+        if (not cart.items or cart.total > min(self.profile.budget,rules.get("cap",self.profile.budget))
+                or cart.eta_minutes > rules.get("eta",1440)):
             raise Rejected("An eligible nonempty cart within budget is required")
         if approved_id is not None:
             first = self.user.preview
@@ -266,7 +298,7 @@ class Commerce:
                       snapshot={**cart.model_dump(), "address": self.profile.address})
         self.session.add(order)
         self.session.flush()
-        self.close_group()
+        self.reset_order()
         self.user.cart = {}
         self.user.preview = None
         return self.track(order.id)
