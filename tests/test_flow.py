@@ -266,7 +266,12 @@ def test_personalized_cards_and_tracking(app, client, monkeypatch):
         dish = cards[int(cancelled)]
         summary = ask("the second one" if cancelled else "add "+dish["id"],owner)
         assert summary["confirm"] and summary["cart"]["total"] == dish["price"]
-        assert ask("set "+dish["id"]+" 2",owner)["cart"]["total"] == 2*dish["price"]
+        edited = ask("set "+dish["id"]+" 2",owner)
+        if dish["price"] * 2 >= 250:
+            assert edited["cart"]["total"] == dish["price"] and not edited["confirm"]
+            assert ask("cart",owner)["confirm"]
+        else:
+            assert edited["cart"]["total"] == 2*dish["price"] and edited["confirm"]
         result = ask("yes",owner)
         path = "/api/orders/"+result["order_id"]
         assert client.get(path+"/events",headers=other).status_code == 404

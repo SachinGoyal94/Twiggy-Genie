@@ -1,4 +1,5 @@
 from collections import Counter, defaultdict
+from datetime import datetime, timedelta, timezone
 import math
 import secrets
 import time
@@ -36,6 +37,19 @@ def travel(lat, lng, restaurant):
 STAGES = ("PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED")
 STAGE_SECONDS = 30
 DELIVERY_SECONDS = (len(STAGES) - 1) * STAGE_SECONDS
+IST = timezone(timedelta(hours=5, minutes=30))
+
+
+def meal_period(hour):
+    if 5 <= hour < 11:
+        return "Breakfast", ("dosa", "upma", "idli", "paratha", "medu vada", "sprouts")
+    if 11 <= hour < 16:
+        return "Lunch", ("rice", "thali", "biryani", "salad", "bowl", "khichdi")
+    if 16 <= hour < 19:
+        return "Evening snack", ("chaat", "puri", "pav", "dabeli", "roll", "brownie")
+    if 19 <= hour < 23:
+        return "Dinner", ("paneer", "masala", "thali", "biryani", "curry", "dal ", "noodles")
+    return "Late night", ("roll", "dosa", "khichdi", "idli", "noodles", "rice")
 
 
 def receipt(order):
@@ -116,12 +130,16 @@ class Commerce:
                     spice[line["spice_level"]] += 1
         preferred = cuisines.most_common(1)[0][0] if cuisines else None
         heat = spice.most_common(1)[0][0] if spice else None
+        period, matches = meal_period(datetime.now(IST).hour)
+
+        def timely(item):
+            return any(term in item.name.casefold() for term in matches)
 
         def rank(item):
             restaurant = self.local[item.restaurant_id]
             score = (item.rating + 0.4 * restaurant["rating"] - item.eta_minutes / 40
                      - item.price / 1000 + 0.35 * (restaurant["cuisine"] == preferred)
-                     + 0.2 * (item.spice_level == heat))
+                     + 0.2 * (item.spice_level == heat) + 0.55 * timely(item))
             return (-counts[item.id], -score, item.id)
 
         picks = []
@@ -136,6 +154,8 @@ class Commerce:
             restaurant = self.local[item.restaurant_id]
             if counts[item.id]:
                 reason = "Ordered before"
+            elif timely(item):
+                reason = period + " pick"
             elif restaurant["cuisine"] == preferred:
                 reason = f"Your taste for {preferred}"
             elif item.eta_minutes <= 25:
