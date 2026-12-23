@@ -76,7 +76,8 @@ async def run(args):
     with tempfile.TemporaryDirectory() as tmp, socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         url = "http://127.0.0.1:" + str(sock.getsockname()[1])
-        settings = Settings(database_url="sqlite:///" + Path(tmp, "eval.db").as_posix(), mcp_url=url+"/mcp")
+        settings = Settings(database_url="sqlite:///" + Path(tmp, "eval.db").as_posix(), mcp_url=url+"/mcp",
+                            production=False, enable_eval=True)
         if not settings.gemini_api_key:
             raise SystemExit("GEMINI_API_KEY is required for the live run.")
         app = build(settings)

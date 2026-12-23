@@ -7,7 +7,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
-from sqlalchemy import JSON, ForeignKey, String, create_engine, select, text
+from sqlalchemy import JSON, ForeignKey, String, create_engine, delete, select, text
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
 
 
@@ -22,6 +22,13 @@ class Settings(BaseSettings):
     gemini_model: str = "gemini-3.5-flash-lite"
     gemini_fallback_model: str = "gemini-3.1-flash-lite"
     mcp_url: str = "http://127.0.0.1:8000/mcp"
+    production: bool = False
+    enable_eval: bool | None = None
+    public_api_origin: str = ""
+    web_origin: str = ""
+    chat_per_minute: int = 20
+    voice_per_minute: int = 8
+    eval_per_minute: int = 15
     elevenlabs_api_key: str = ""
     elevenlabs_voice_id: str = "hpp4J3VqNfWAUOO0d1Us"
 
@@ -75,6 +82,7 @@ class Order(Base):
 
 def issue(session, account):
     session.flush()
+    session.execute(delete(Token).where(Token.expires <= int(time.time())))
     token = "tg_" + secrets.token_urlsafe(32)
     session.add(Token(digest=digest(token), owner=account.id, expires=int(time.time()) + 3600))
     return {"token": token}

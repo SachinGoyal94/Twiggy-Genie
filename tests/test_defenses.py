@@ -17,7 +17,8 @@ from twiggy.guardrails import grounded
 
 @pytest.fixture
 def sandbox(tmp_path, monkeypatch):
-    app = build(Settings(database_url=f"sqlite:///{tmp_path}/test.sqlite", mcp_url="http://127.0.0.1:8000/mcp"))
+    app = build(Settings(database_url=f"sqlite:///{tmp_path}/test.sqlite", chat_per_minute=60,
+                         mcp_url="http://127.0.0.1:8000/mcp"))
     initialize(app.state.engine)
     original = httpx.AsyncClient
     monkeypatch.setattr(httpx, "AsyncClient", lambda **kw: original(transport=httpx.ASGITransport(app=app), **kw))

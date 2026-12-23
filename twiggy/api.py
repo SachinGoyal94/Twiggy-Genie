@@ -11,6 +11,9 @@ from urllib.parse import urlsplit
 import jwt
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.exceptions import RequestValidationError
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+from .security import Ingress, Limits, transport
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from mcp.server.fastmcp import FastMCP
 from sqlalchemy import select
@@ -36,7 +39,7 @@ def build(settings):
         audience = "authenticated"
         algorithms = ["ES256", "RS256"]
         keys = jwt.PyJWKClient(issuer + "/.well-known/jwks.json") if settings.supabase_url else None
-    mcp = FastMCP("Twiggy", stateless_http=True, json_response=True)
+    mcp = FastMCP("Twiggy", stateless_http=True, json_response=True, transport_security=transport(settings))
 
     @asynccontextmanager
     async def lifespan(app):
@@ -45,8 +48,17 @@ def build(settings):
             yield
         engine.dispose()
 
-    app = FastAPI(title="Twiggy", lifespan=lifespan)
+    app = FastAPI(title="Twiggy", lifespan=lifespan, openapi_url=None if settings.production else "/openapi.json")
     app.state.engine = engine
+    limits = Limits()
+    if settings.production:
+        app.add_middleware(TrustedHostMiddleware, allowed_hosts=[
+            "localhost", "127.0.0.1", urlsplit(settings.public_api_origin).hostname], www_redirect=False)
+    app.add_middleware(Ingress, settings=settings, limits=limits)
+
+    @app.exception_handler(RequestValidationError)
+    async def invalid(request, exc):
+        return JSONResponse({"detail":"Check the submitted fields and try again."}, status_code=422)
 
     @app.exception_handler(Rejected)
     async def rejected(request, exc):
@@ -54,6 +66,8 @@ def build(settings):
 
     @app.post("/api/eval/token")
     def eval_token(profile: Profile):
+        if settings.enable_eval is False or (settings.production and settings.enable_eval is not True):
+            raise HTTPException(404, "Unavailable")
         with transaction(engine) as session:
             account = Account(profile=profile.model_dump())
             session.add(account)
@@ -120,9 +134,14 @@ def build(settings):
                 raise HTTPException(401, "Session expired")
             return record.owner, session.get(Account, record.owner).profile["budget"], record.expires
 
-    async def conversation(credentials: HTTPAuthorizationCredentials = Depends(bearer)):
+    async def conversation(request: Request, credentials: HTTPAuthorizationCredentials = Depends(bearer)):
         token = credentials.credentials
         owner, budget, expires = await run_in_threadpool(chat_identity, token)
+        voice = request.url.path.startswith("/api/voice/")
+        category = "voice" if voice else "chat"
+        max_calls = settings.voice_per_minute if voice else settings.chat_per_minute
+        if not limits.allow(category, owner, max_calls) or not limits.allow(category, "*", max_calls * 10):
+            raise HTTPException(429, "Please wait a minute before trying again.", headers={"Retry-After":"60"})
         for key, (expiry, lock, _) in list(conversations.items()):
             if expiry <= time.time() and not lock.locked():
                 del conversations[key]
@@ -200,12 +219,17 @@ def build(settings):
                 raise HTTPException(409, "Ask Genie a question first.")
             return await speak(settings, reply)
 
-    @app.delete("/api/session")
-    def logout(credentials: HTTPAuthorizationCredentials = Depends(bearer)):
+    def revoke(token):
         with transaction(engine) as session:
-            record = session.get(Token, digest(credentials.credentials))
+            record = session.get(Token, digest(token))
             if record:
                 session.delete(record)
+                return record.owner, record.digest
+
+    @app.delete("/api/session")
+    async def logout(credentials: HTTPAuthorizationCredentials = Depends(bearer)):
+        key = await run_in_threadpool(revoke, credentials.credentials)
+        conversations.pop(key, None)
         return {"ok": True}
 
     @app.get("/api/restaurants")
@@ -335,7 +359,7 @@ def build(settings):
         """Cancel your own order before preparation begins."""
         return run(Commerce.track, order_id, True)
 
-    transport = mcp.streamable_http_app()
+    mcp_app = mcp.streamable_http_app()
 
     async def protected(scope, receive, send):
         request = Request(scope)
@@ -347,7 +371,7 @@ def build(settings):
             return await response(scope, receive, send)
         marker = owner_context.set(owner)
         try:
-            await transport(scope, receive, send)
+            await mcp_app(scope, receive, send)
         finally:
             owner_context.reset(marker)
 
