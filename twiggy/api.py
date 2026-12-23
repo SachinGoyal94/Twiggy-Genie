@@ -171,7 +171,7 @@ def build(settings):
     @app.post("/api/group")
     async def invite(credentials: HTTPAuthorizationCredentials = Depends(bearer)):
         token = credentials.credentials
-        owner, _, _, rules = await run_in_threadpool(chat_identity, token)
+        owner, _, _, rules, _ = await run_in_threadpool(chat_identity, token)
         def create(rules):
             with transaction(engine) as session:
                 return share(Commerce(session, owner), rules)
@@ -212,17 +212,19 @@ def build(settings):
 
     def chat_identity(token):
         with transaction(engine) as session:
-            row = session.execute(select(Token, Account.profile, Conversation.order_budget, Conversation.rules)
+            latest = select(Order.id).where(Order.owner == Token.owner).order_by(
+                Order.placed.desc(), Order.id).limit(1).correlate(Token).scalar_subquery()
+            row = session.execute(select(Token, Account.profile, Conversation.order_budget, Conversation.rules, latest)
                 .join(Account, Account.id == Token.owner).outerjoin(Conversation, Conversation.owner == Account.id)
                 .where(Token.digest == digest(token), Token.expires > time.time())).first()
             if not row:
                 raise HTTPException(401, "Session expired")
-            record, profile, override, rules = row
-            return record.owner, override or profile["budget"], record.expires, rules or {}
+            record, profile, override, rules, order = row
+            return record.owner, override or profile["budget"], record.expires, rules or {}, order
 
     async def conversation(request: Request, credentials: HTTPAuthorizationCredentials = Depends(bearer)):
         token = credentials.credentials
-        owner, budget, expires, rules = await run_in_threadpool(chat_identity, token)
+        owner, budget, expires, rules, latest = await run_in_threadpool(chat_identity, token)
         voice = request.url.path.startswith("/api/voice/")
         category = "voice" if voice else "chat"
         max_calls = settings.voice_per_minute if voice else settings.chat_per_minute
@@ -233,14 +235,9 @@ def build(settings):
                 del conversations[key]
         key = (owner, digest(token))
         if key not in conversations:
-            latest = await run_in_threadpool(latest_order, owner)
             conversations.setdefault(key, (expires, asyncio.Lock(), {"order":latest} if latest else {}))
         _, lock, memory = conversations[key]
         return token, budget, lock, memory, owner, rules
-
-    def latest_order(owner):
-        with transaction(engine) as session:
-            return session.scalar(select(Order.id).where(Order.owner == owner).order_by(Order.placed.desc(), Order.id).limit(1))
 
     @app.post("/api/chat")
     async def chat(body: ChatMessage, stream: bool = False, context=Depends(conversation)):

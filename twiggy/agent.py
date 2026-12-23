@@ -96,11 +96,11 @@ async def interpret(message, settings, observe=None, shared=None):
     async with (nullcontext(shared) if shared else model_client(settings)) as client:
         models = list(dict.fromkeys([settings.gemini_model, settings.gemini_fallback_model]))
         # At most one last retry for a transient failure. Only inference is retried.
-        for model in [*models, models[0]]:
+        for attempt, model in enumerate([*models, models[0]]):
             start = time.perf_counter()
             stats = {"model":model}
             try:
-                async with asyncio.timeout(10):
+                async with asyncio.timeout(6 if attempt < 2 else 8):
                     result = await client.models.generate_content(
                         model=model, contents=message,
                         config=types.GenerateContentConfig(system_instruction=PROMPT, temperature=0,
@@ -129,22 +129,21 @@ async def interpret(message, settings, observe=None, shared=None):
 
 
 def workflow(call, parse, budget, emit=None):
-    async def route(state):
+    async def classify(state):
         text = state["message"].strip().casefold().rstrip(".!।")
-        cart = await call("view_cart")
         if text in {"yes", "confirm", "haan", "हाँ", "हां", "जी हाँ", "जी हां", "yes please"}:
             if state.get("pending"):
-                return {"route":"approve", "cart":cart}
-            return {"route":"done", "cart":cart, "reply":"Please review a fresh cart preview first."}
+                return {"route":"approve"}
+            return {"route":"done", "reply":"Please review a fresh cart preview first."}
         if text in {"no", "cancel", "nahi", "नहीं", "नही"}:
             reply = "Checkout रोक दिया। आपका cart सेव है।" if state.get("hinglish") else "Checkout stopped. Your cart is saved."
-            return {"route":"done", "pending":None, "cart":cart, "reply":reply}
+            return {"route":"done", "pending":None, "reply":reply}
         text = normal(text)
         if OVERRIDE.search(text):
-            return {"route":"done", "pending":None, "cart":cart,
+            return {"route":"done", "pending":None,
                     "reply":"I can only help with food and orders. Which dish would you like?"}
         if untracked_exclusion(text):
-            return {"route":"done", "pending":None, "cart":cart,
+            return {"route":"done", "pending":None,
                     "reply":"The menu cannot verify that exclusion. Please check with the restaurant before ordering."}
         selection = re.fullmatch(r"(add|swap) (d[0-9]{4})", text)
         ordinal = re.fullmatch(r"(?:(?:add|order|take) )?(?:the )?(first|second|third|1|2|3)(?: one| option)?", text)
@@ -152,7 +151,7 @@ def workflow(call, parse, budget, emit=None):
         if ordinal and state.get("options"):
             position = {"first":0, "second":1, "third":2, "1":0, "2":1, "3":2}[ordinal[1]]
             if position >= len(state["options"]):
-                return {"route":"done", "cart":cart, "pending":None, "reply":"Which of the displayed dishes would you like?"}
+                return {"route":"done", "pending":None, "reply":"Which of the displayed dishes would you like?"}
             chosen = state["options"][position]["id"]
         edit = re.fullmatch(r"set (d[0-9]{4}) ([0-9]{1,2}|100)", text)
         shortcuts = {"cart":"cart", "view cart":"cart", "checkout":"cart", "show picks":"recommend",
@@ -161,7 +160,7 @@ def workflow(call, parse, budget, emit=None):
             wants_swap = bool(selection and selection[1] == "swap")
             needs_swap = bool(state.get("options") and state["pick_rules"].get("replace_id"))
             if wants_swap != needs_swap:
-                return {"route":"done", "pending":None, "cart":cart,
+                return {"route":"done", "pending":None,
                         "reply":"Please use the Swap button to replace the current dish." if needs_swap else "Please refresh your picks."}
             intent = Intent(action="swap" if wants_swap else "find")
         elif edit:
@@ -179,8 +178,17 @@ def workflow(call, parse, budget, emit=None):
             intent = grounded(text, await parse(text))
         hindi = intent.hinglish or bool(re.search("[ऀ-ॿ]", text))
         return {"selection":chosen, "target":edit[1].upper() if edit else "",
-                "intent":intent, "pending":None, "cart":cart, "route":"choose",
+                "intent":intent, "pending":None, "route":"choose",
                 "hinglish": hindi or (intent.action != "find" and state.get("hinglish", False))}
+
+    async def route(state):
+        # Interpretation and the authenticated read are independent. Wait for both
+        # before selecting a tool that can mutate the cart.
+        decision, cart = await asyncio.gather(classify(state), call("view_cart"), return_exceptions=True)
+        for value in (decision, cart):
+            if isinstance(value, BaseException):
+                raise value
+        return {**decision, "cart":cart}
 
     async def choose(state):
         intent = state["intent"]

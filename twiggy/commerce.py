@@ -70,15 +70,22 @@ class Commerce:
         self.profile = Profile.model_validate(self.user.profile)
         if self.context and self.context.order_budget:
             self.profile.budget = self.context.order_budget
-        rows = session.scalars(select(Restaurant).where(Restaurant.city == self.profile.city))
-        self.local = {r.id: {**RESTAURANTS[r.id], **{k: r.data[k] for k in ("is_open","rating","lat","lng")}}
+        self._local = None
+
+    @property
+    def local(self):
+        if self._local is not None:
+            return self._local
+        rows = self.session.scalars(select(Restaurant).where(Restaurant.city == self.profile.city))
+        self._local = {r.id: {**RESTAURANTS[r.id], **{k: r.data[k] for k in ("is_open","rating","lat","lng")}}
                       for r in rows if approved(r, RESTAURANTS) and r.data["city"] == r.city}
-        if not self.local:
+        if not self._local:
             raise Rejected("City unavailable. Check catalogue seed.")
         self.lat, self.lng = self.profile.lat, self.profile.lng
         if self.lat is None:
-            self.lat = mean(r["lat"] for r in self.local.values())
-            self.lng = mean(r["lng"] for r in self.local.values())
+            self.lat = mean(r["lat"] for r in self._local.values())
+            self.lng = mean(r["lng"] for r in self._local.values())
+        return self._local
 
     def restaurant(self, rid):
         r = self.local.get(rid)
