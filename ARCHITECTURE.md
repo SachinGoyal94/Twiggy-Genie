@@ -1,13 +1,13 @@
 # Twiggy Genie architecture
 
-The first milestone connects the commerce service to external clients. The diagram includes planned services. See [implementation status](IMPLEMENTATION_PLAN.md) for the current boundary.
+The local application uses the same commerce service for web, voice and external clients. See [implementation status](IMPLEMENTATION_PLAN.md) for release checks.
 
 ```mermaid
 flowchart TD
   W[Next.js chat, cart and voice] --> S[Neon Better Auth]
   W -->|session| F[FastAPI chat and profile]
   F --> L[LangGraph]
-  L --> G[Gemini intent and phrasing]
+  L --> G[Gemini intent extraction]
   F --> V[ElevenLabs speech]
   L -->|per-user bearer| M[Streamable HTTP /mcp]
   X[External client] --> M
@@ -16,7 +16,7 @@ flowchart TD
   M --> C[Commerce service]
   R[REST endpoints] --> C
   C --> P[(Neon PostgreSQL)]
-  F -->|order status reads| P
+  F -->|profile, conversation and status| P
   F -. SSE .-> W
 ```
 
@@ -29,13 +29,16 @@ One Python deployment keeps REST and MCP rules consistent. Genie must call the r
 | Restaurant | Supplied R id | City, coordinates, catalogue fields, open flag and raw description |
 | Dish | Supplied D id, restaurant FK | Price in whole rupees, diet, allergens, spice and preparation time |
 | Account | Internal UUID, optional unique Neon identity | Profile, current cart and pending preview |
+| Conversation | Account PK and FK | Last 30 saved turns, active cart rules and optional one-order spending limit |
 | Access token | Digest, account FK | Expiring MCP access |
 | Group link | Host account PK, unique invitation digest | Kitchen, expiry and constraints for a shared cart |
 | Order | UUID, account FK | Checkout snapshot, placement time and cancellation state |
 
 Keep application tables in a private PostgreSQL schema outside the Data API. Neon Better Auth owns credentials. Only verified subjects can link web accounts. Evaluator accounts have no Neon identity. SQLite is a disposable offline test option. Test PostgreSQL migrations and locking separately before release.
 
-A single cart per account keeps quantity changes and preview invalidation in one locked transaction. A JSON cart is convenient at this scale. Group ordering would need separate membership and cart-line tables. Catalogue scans are bounded by 20 restaurants per city in this seed. Move filtering and pagination into indexed SQL before expanding the catalogue.
+A single cart per account keeps quantity changes and preview invalidation in one locked transaction. Group contributions share the host cart. There is no per-person billing. Catalogue scans are bounded by 20 restaurants per city in this seed. Move filtering and pagination into indexed SQL before expanding the catalogue.
+
+The API reads the latest order, profile and current limits with the token. The graph can interpret the request while its authenticated MCP cart read is in flight. It waits for both before editing. The commerce service loads cart dishes in one query and loads local restaurants only when needed. Each edit rechecks the stored rules under the account lock.
 
 ## Ordering decisions
 
