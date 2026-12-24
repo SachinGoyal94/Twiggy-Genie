@@ -1,5 +1,6 @@
 import time
 from concurrent.futures import ThreadPoolExecutor
+from unittest.mock import patch
 
 import pytest
 from fastapi.testclient import TestClient
@@ -7,14 +8,43 @@ from sqlalchemy import select
 
 from twiggy.api import build
 from twiggy.commerce import meal_period
-from twiggy.db import GroupLink, Settings, initialize, transaction
+from twiggy.db import GroupLink, Settings, database, initialize, transaction
+
+
+def production_settings(**changes):
+    values = dict(database_url="postgresql://localhost/test",production=True,
+                  neon_auth_base_url="https://auth.example.org",gemini_api_key="test",elevenlabs_api_key="test")
+    return Settings(_env_file=None, **{**values, **changes})
 
 
 def application(tmp_path, **changes):
     settings = Settings(_env_file=None, database_url=f"sqlite:///{tmp_path}/release.sqlite", **changes)
-    app = build(settings)
+    if changes.get("production"):
+        with patch("twiggy.api.database",return_value=database(settings.database_url)):
+            app = build(production_settings(**changes))
+    else:
+        app = build(settings)
     initialize(app.state.engine)
     return app
+
+
+@pytest.mark.parametrize("bad", [
+    {"database_url":"sqlite://"}, {"gemini_api_key":""}, {"elevenlabs_api_key":""},
+    {"neon_auth_base_url":"http://invalid"}, {"mcp_url":"https://wrong.example.org/mcp"},
+    {"enable_eval":True,"eval_per_minute":0}
+])
+def test_production_misconfiguration(bad):
+    with pytest.raises(ValueError):
+        build(production_settings(public_api_origin="https://api.example.org",web_origin="https://app.example.org",**bad))
+
+
+def test_probe_requires_seed(tmp_path):
+    app = build(Settings(_env_file=None,database_url=f"sqlite:///{tmp_path}/probe.db"))
+    with TestClient(app) as c:
+        assert c.get("/health").status_code==200
+        assert c.get("/ready").status_code==503
+        initialize(app.state.engine)
+        assert c.get("/ready").json()=={"status":"ready"}
 
 
 def user(c, **extra):

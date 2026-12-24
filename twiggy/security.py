@@ -10,6 +10,22 @@ from starlette.responses import JSONResponse
 from .voice import MAX_BYTES
 
 
+def validate_production(settings):
+    if not settings.production:
+        return
+    if not settings.database_url.startswith(("postgresql://", "postgresql+psycopg://")):
+        raise ValueError("Set DATABASE_URL to PostgreSQL in production")
+    for name in ("gemini_api_key","elevenlabs_api_key","elevenlabs_voice_id","neon_auth_base_url"):
+        if not getattr(settings,name).strip():
+            raise ValueError(f"Missing production setting {name.upper()}")
+    for url in (settings.neon_auth_base_url, settings.neon_auth_jwks_url or settings.neon_auth_base_url):
+        parsed = urlsplit(url)
+        if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.query or parsed.fragment:
+            raise ValueError("Use HTTPS URLs for Neon Auth and JWKS")
+    if settings.enable_eval and settings.eval_per_minute < 1:
+        raise ValueError("Evaluation requires a positive EVAL_PER_MINUTE")
+
+
 def transport(settings):
     hosts = ["127.0.0.1:*", "localhost:*", "[::1]:*"]
     origins = ["http://127.0.0.1:*", "http://localhost:*", "http://[::1]:*"]
@@ -20,6 +36,10 @@ def transport(settings):
                     or origin != "https://" + parsed.netloc):
                 raise ValueError("Set exact HTTPS origins for PUBLIC_API_ORIGIN and WEB_ORIGIN")
         target = urlsplit(settings.mcp_url)
+        if (not target.hostname or target.path != "/mcp" or target.username or target.query or target.fragment
+                or target.hostname not in ("127.0.0.1","localhost","::1")
+                and settings.mcp_url != settings.public_api_origin + "/mcp"):
+            raise ValueError("MCP_URL must point to the local or public Twiggy /mcp endpoint")
         if target.scheme != "https" and not (target.scheme == "http" and target.hostname in ("127.0.0.1","localhost","::1")):
             raise ValueError("Use HTTPS or loopback for MCP_URL")
         origins = [settings.web_origin, settings.public_api_origin]

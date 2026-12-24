@@ -13,16 +13,17 @@ from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.exceptions import RequestValidationError
 from starlette.middleware.trustedhost import TrustedHostMiddleware
-from .security import Ingress, Limits, transport
+from .security import Ingress, Limits, transport, validate_production
 from .groups import Join, Contribution, guest, share
 from .preferences import COMMAND, negotiate, update_profile
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from mcp.server.fastmcp import FastMCP
-from sqlalchemy import select
+from sqlalchemy import select, func
+from sqlalchemy.exc import SQLAlchemyError
 from starlette.concurrency import run_in_threadpool
 
 from .commerce import Commerce, Rejected, receipt
-from .db import Account, Conversation, GroupLink, Order, Settings, Token, database, digest, issue, transaction
+from .db import Account, Conversation, Dish, GroupLink, Order, Restaurant, Settings, Token, database, digest, issue, transaction
 from .models import Allergen, Cart, Checkout, Edit, Filters, Menu, Preview, Profile, Receipt, Results
 
 bearer = HTTPBearer()
@@ -30,6 +31,7 @@ owner_context = ContextVar("owner")
 
 
 def build(settings):
+    validate_production(settings)
     engine = database(settings.database_url)
     if settings.neon_auth_base_url:
         auth_url = settings.neon_auth_base_url.rstrip("/")
@@ -57,6 +59,25 @@ def build(settings):
         app.add_middleware(TrustedHostMiddleware, allowed_hosts=[
             "localhost", "127.0.0.1", urlsplit(settings.public_api_origin).hostname], www_redirect=False)
     app.add_middleware(Ingress, settings=settings, limits=limits)
+
+    @app.get("/health")
+    def health():
+        return {"status":"ok"}
+
+    @app.get("/ready")
+    def ready():
+        # A single round trip verifies the v1 seed and read access to application tables.
+        query = select(*(select(func.count()).select_from(model).scalar_subquery()
+                         for model in (Restaurant, Dish)),
+                       *(select(model).exists() for model in (Account, Token, Order, GroupLink, Conversation)))
+        try:
+            with engine.connect() as connection:
+                counts = connection.execute(query).one()
+            if counts[0] == 120 and counts[1] == 3000:
+                return {"status":"ready"}
+        except SQLAlchemyError:
+            pass
+        return JSONResponse({"status":"unavailable"}, status_code=503)
 
     @app.exception_handler(RequestValidationError)
     async def invalid(request, exc):
