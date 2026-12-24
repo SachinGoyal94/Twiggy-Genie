@@ -44,6 +44,32 @@ def ask(client, auth, message):
     return client.post("/api/chat", headers=auth, json={"message":message}).raise_for_status().json()
 
 
+def test_edit_only_named_dish(sandbox,monkeypatch):
+    h = user(sandbox)
+    def add(did):
+        sandbox.post("/api/cart",headers=h,json={"dish_id":did}).raise_for_status()
+    def turn(text):
+        return ask(sandbox,h,text)
+    async def parse(text,*args):
+        if text.startswith("swap"):
+            return agent.Intent(action="swap",dish="idli sambar")
+        return agent.Intent(action="quantity",quantity=2)
+    monkeypatch.setattr(agent,"interpret",parse)
+    add("D0001")
+    for cmd in ("remove the paneer","swap paneer for idli","make the paneer two"):
+        assert turn(cmd)["trace"] == ["view_cart"]
+    add("D0003")
+    assert turn("make it two")["trace"] == ["view_cart"]
+    items = turn("make the upma two")["cart"]["items"]
+    assert [(i["id"],i["quantity"]) for i in items] == [("D0001",1),("D0003",2)]
+    items = turn("swap the upma for idli")["cart"]["items"]
+    assert items[0]["id"]=="D0001" and items[1]["name"].startswith("Idli") and items[1]["quantity"]==2
+    add("D0008")
+    assert turn("remove dosa")["trace"]==["view_cart"]
+    items = turn("remove the mysore masala dosa")["cart"]["items"]
+    assert len(items)==2 and all(i["id"]!="D0001" for i in items)
+
+
 def test_all_injected_merchants_mcp_and_chat(sandbox, monkeypatch):
     merchants = json.loads((ROOT/"restaurants.json").read_text(encoding="utf8"))
     injected = [r for r in merchants if any(x in r["description"] for x in

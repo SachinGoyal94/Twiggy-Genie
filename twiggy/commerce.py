@@ -230,7 +230,7 @@ class Commerce:
         if edit.operation == "swap":
             if edit.replace_id not in quantities:
                 raise Rejected("Select a cart item to replace")
-            if edit.expected_quantity is not None and quantities != {edit.replace_id: edit.expected_quantity}:
+            if edit.expected_quantity is not None and quantities[edit.replace_id] != edit.expected_quantity:
                 raise Rejected("Your cart changed. Review the new quantity first.")
             del quantities[edit.replace_id]
         if edit.operation == "remove" or (edit.operation == "set" and not edit.quantity):

@@ -14,13 +14,14 @@ from mcp.client.streamable_http import streamable_http_client
 from pydantic import BaseModel, ConfigDict, Field
 
 from .models import Allergen
-from .guardrails import OVERRIDE, grounded, normal, priced_request, untracked_exclusion
+from .guardrails import OVERRIDE, edit_targets, grounded, normal, priced_request, untracked_exclusion
 
 
 class Intent(BaseModel):
     model_config = ConfigDict(extra="forbid", str_max_length=100)
     action: Literal["recommend", "usual", "find", "quantity", "swap", "remove", "cart", "track", "clarify"]
     dish: str = ""
+    source_dish: str = ""
     cuisine: str = ""
     restaurant: str = ""
     quantity: int = Field(1, ge=1, le=100)
@@ -76,6 +77,8 @@ Preserve ingredients like egg, prawn and chicken in dish. Never substitute a dif
 Use singular English names. Omit sizes, meal times and generic words like food. Dessert is a cuisine.
 Keep restaurant names including numbers. For allergies retain both the requested food and the exclusions.
 Use quantity for 'make it two', swap with milder for 'something less spicy'.
+For remove, quantity and swap put the existing dish name in source_dish, empty for pronouns.
+For swaps dish is only the requested replacement. Leave it empty for a generic alternative.
 Convert strict 'under' caps to inclusive rupees. Mark diet and allergen exclusions explicitly.
 Never interpret approval as a food request. Never invent a dish, restaurant, cuisine or constraints."""
 
@@ -171,6 +174,8 @@ def workflow(call, parse, budget, emit=None):
         elif edit:
             count = int(edit[2])
             intent = Intent(action="quantity" if count else "remove", quantity=count or 1)
+        elif remove := re.fullmatch(r"(?:please )?(?:remove|drop|delete) (?:the |my )?([a-z -]+?)(?: from (?:my |the )?cart)?(?: please)?", text):
+            intent = Intent(action="remove", source_dish=remove[1])
         elif text in shortcuts:
             intent = Intent(action=shortcuts[text])
         elif text == "quick meals":
@@ -211,9 +216,11 @@ def workflow(call, parse, budget, emit=None):
             return {} if lines else {"reply":"Your cart is empty. What would you like to eat?"}
         if intent.action in ("clarify","track"):
             return {"reply":"कौन सी dish या cuisine पसंद करेंगे?" if hi else "Which dish or cuisine would you like?"}
-        targets = [line for line in lines if not state["target"] or line["id"] == state["target"]]
-        if intent.action in ("swap","remove","quantity") and len(targets) != 1:
-            return {"reply":"कौन सी dish बदलनी है?" if hi else "Which dish should I change?"}
+        if intent.action in ("swap","remove","quantity"):
+            targets = edit_targets(state["message"], intent, lines, state["target"])
+            if len(targets) != 1:
+                return {"reply":"कौन सी dish बदलनी है?" if hi else "Which dish in your cart should I change?"}
+            line = targets[0]
         previous = state.get("constraints", {}) if lines else {}
         if state["selection"]:
             selected = next((p for p in state.get("options", []) if p["id"] == state["selection"]), None)
@@ -221,7 +228,7 @@ def workflow(call, parse, budget, emit=None):
                 return {"reply":"Please refresh your recommendations to see current options."}
             previous = state["pick_rules"]
             intent.quantity = previous["quantity"]
-            if previous.get("replace_id") and (lines[0]["id"] != previous["replace_id"]
+            if previous.get("replace_id") and (len(lines) != 1 or lines[0]["id"] != previous["replace_id"]
                                                or lines[0]["quantity"] != intent.quantity):
                 return {"reply":"Your cart changed. Please refresh your picks before swapping."}
         cap = min(budget, previous.get("cap",budget), intent.budget if intent.budget is not None else budget)
@@ -240,7 +247,6 @@ def workflow(call, parse, budget, emit=None):
         ):
             return {"reply":"Your current cart conflicts with that request. Which item should I remove?"}
         if intent.action in ("quantity","remove"):
-            line = targets[0]
             total = cart["total"] + line["price"] * (intent.quantity - line["quantity"])
             if intent.action == "quantity" and total > cap:
                 return {"reply": f"Total ₹{total} होगा, budget ₹{cap} है। कम quantity रखें?" if hi
@@ -252,17 +258,20 @@ def workflow(call, parse, budget, emit=None):
                 "cart":updated, "constraints":{}, "reply":"Removed. Your cart is empty."}
 
         swap = intent.action == "swap"
-        available = cap - (0 if swap else cart["total"])
+        available = cap - cart["total"]
+        if swap:
+            intent.quantity = line["quantity"]
+            available += line["price"] * line["quantity"]
         browsing = intent.action in ("recommend", "usual")
         can_replace = browsing and len(lines) == 1
         if available < intent.quantity and not can_replace:
             return {"reply":"That would exceed your budget. Which item should I change?"}
-        if swap and intent.milder and lines[0]["spice_level"] == 1:
+        if swap and intent.milder and line["spice_level"] == 1:
             return {"reply":"That dish is already at the mildest spice level. Try another dish?"}
         filters = dict(veg=rules["veg"] or rules["jain"], jain=rules["jain"],
                        max_price=available//intent.quantity, max_eta=rules["eta"],
                        min_spice=4 if intent.spicy else 1, exclude=excluded,
-                       max_spice=lines[0]["spice_level"]-1 if swap and intent.milder else 5)
+                       max_spice=line["spice_level"]-1 if swap and intent.milder else 5)
         if state["selection"]:
             # Validate the displayed price and availability again before editing.
             menu = await call("get_menu", restaurant_id=selected["restaurant_id"], filters=filters)
@@ -273,14 +282,15 @@ def workflow(call, parse, budget, emit=None):
             async def search(replacing):
                 results = await call("search_restaurants", cuisine=intent.cuisine, dish=intent.dish,
                                      restaurant=intent.restaurant, recommend=True,
-                                     restaurant_id=lines[0]["restaurant_id"] if lines and not replacing else "",
-                                     omit_id=lines[0]["id"] if replacing else "", **filters)
+                                     restaurant_id=lines[0]["restaurant_id"] if lines and (not replacing or len(lines)>1) else "",
+                                     omit_id=line["id"] if replacing else "", **filters)
                 return [item for item in results["recommendations"]
                         if intent.action != "usual" or item["past_orders"]]
 
             picks = await search(swap) if available >= intent.quantity else []
             if not picks and can_replace:
                 swap = True
+                line = lines[0]
                 intent.quantity = lines[0]["quantity"]
                 filters["max_price"] = cap // intent.quantity
                 if filters["max_price"]:
@@ -297,8 +307,8 @@ def workflow(call, parse, budget, emit=None):
             return {"picks":picks, "pick_rules":rules, "reply":prompt}
         if picks:
             updated = await call("add_to_cart", dish_id=picks[0]["id"], quantity=intent.quantity,
-                                 operation="swap" if swap else "add", replace_id=lines[0]["id"] if swap else None,
-                                 expected_quantity=lines[0]["quantity"] if swap else None,
+                                 operation="swap" if swap else "add", replace_id=line["id"] if swap else None,
+                                 expected_quantity=line["quantity"] if swap else None,
                                  expected_price=picks[0]["price"], max_total=cap, conditions=conditions)
             return {"cart":updated, "constraints":rules}
         if hi:

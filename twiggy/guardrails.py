@@ -56,6 +56,27 @@ def untracked_exclusion(text):
     return UNTRACKED.search(text) and re.search(r"\b(?:no|without|allerg\w*|avoid|free|exclude)\b", text)
 
 
+def edit_targets(message, intent, lines, target_id):
+    """Resolve the source separately from the desired replacement. Require one match."""
+    if target_id:
+        return [line for line in lines if line["id"] == target_id]
+    text = normal(message).strip(" .!?,")
+    source = intent.source_dish or (intent.dish if intent.action != "swap" else "")
+    # Preserve a stated source even if the model dropped or changed it.
+    match = re.fullmatch(
+        r"(?:please )?(?:remove|delete|drop|swap|replace|switch|make|set|change|increase|decrease) "
+        r"(?:(?:the|my) )?([a-z -]+?)(?: from (?:my |the )?cart| (?:for|with|to) .+| (?:\d+|one|two|three|four|five))?(?: please)?",
+        text)
+    if match and match[1] not in ("it","that","this","that one","this one","the item","item"):
+        source = match[1]
+    if not source or normal(source) in ("it","this","that"):
+        return lines
+    def words(name):
+        return {word.removesuffix("s") for word in re.findall(r"\w+", normal(name))}
+    required = words(source)
+    return [line for line in lines if required and required <= words(line["name"])]
+
+
 def grounded(text, intent):
     """Retain explicit food qualifiers and caps even when omitted by the parser."""
     portions = re.fullmatch(rf"(?:(?:order|add|get me) )?([a-z ]+?) for ({COUNT})(?: people| persons| please)?", text)
