@@ -2,7 +2,7 @@
 
 ## Identity
 
-Verify Neon access tokens with project JWKS, expected issuer, branch origin audience and expiry. Restrict accepted signing algorithms. Use the verified subject for profile mapping. Never accept an owner ID from an MCP argument. For evaluation, issue a random bearer credential for a fresh isolated account, store only its digest and expiry. Expose this route only in the assignment sandbox. Add ingress rate controls and expiry cleanup before hosting.
+Verify Neon access tokens with project JWKS, expected issuer, branch origin audience and expiry. Restrict accepted signing algorithms. Use the verified subject for profile mapping. Never accept an owner ID from an MCP argument. For evaluation, issue a random bearer credential for a fresh isolated account, store only its digest and expiry. Expose this route only in the assignment sandbox. Ingress limits apply to token creation. Issuing a token also cleans up expired credentials and invitations.
 
 ## Catalogue governance
 
@@ -29,3 +29,7 @@ Group links use random secrets in a URL fragment. Only a digest is persisted by 
 The account stores up to 30 recent chat turns, including submitted voice transcripts and tool names. The initial automatic picks request is omitted. Chat can contain private information. DELETE /api/history clears the account transcript and quote, and drops cached choices, speech replies and proposals in this worker. Cart limits, profile and previous orders remain available. Treat stored chat as private application data and set a retention policy for inactive accounts and backups before a public launch.
 
 Use one worker while pending decisions and quota counters are in memory. Review database grants, run public HTTPS checks and configure durable shared limits before scaling. Never log authorization headers, invitation bodies or raw audio.
+
+## Operational events
+
+The API assigns a random request ID and returns it in X-Request-ID. Its JSON events report the matched route template, status and duration. Model and MCP events include the request ID, attempt or tool name, elapsed time and error category where available. The event serializer omits request bodies, tool arguments, reply text, query strings and exception messages. The Docker command disables Uvicorn access logs. Configure independent proxy, database and provider logs separately.

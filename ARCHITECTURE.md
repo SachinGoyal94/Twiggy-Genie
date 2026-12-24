@@ -34,11 +34,11 @@ One Python deployment keeps REST and MCP rules consistent. Genie must call the r
 | Group link | Host account PK, unique invitation digest | Kitchen, expiry and constraints for a shared cart |
 | Order | UUID, account FK | Checkout snapshot, placement time and cancellation state |
 
-Keep application tables in a private PostgreSQL schema outside the Data API. Neon Better Auth owns credentials. Only verified subjects can link web accounts. Evaluator accounts have no Neon identity. SQLite is a disposable offline test option. Test PostgreSQL migrations and locking separately before release.
+Keep application tables in a private PostgreSQL schema outside the Data API. Neon Better Auth owns credentials. Only verified subjects can link web accounts. Evaluator accounts have no Neon identity. SQLite is a disposable offline test option. Alembic owns the schema history. CI exercises PostgreSQL in a disposable schema, and local tests use the same upgrade path. See [deployment](DEPLOYMENT.md) for the release sequence.
 
 A single cart per account keeps quantity changes and preview invalidation in one locked transaction. Group contributions share the host cart. There is no per-person billing. Catalogue scans are bounded by 20 restaurants per city in this seed. Move filtering and pagination into indexed SQL before expanding the catalogue.
 
-The API reads the latest order, profile and current limits with the token. The graph can interpret the request while its authenticated MCP cart read is in flight. It waits for both before editing. The commerce service loads cart dishes in one query and loads local restaurants only when needed. Each edit rechecks the stored rules under the account lock.
+The API reads the latest order, profile and current limits with the token. The graph can interpret the request while its authenticated MCP cart read is in flight. It waits for both before editing. The MCP HTTP client discards idle sockets after two seconds to reduce reuse after slow inference. It never automatically retries cart writes. The commerce service loads cart dishes in one query and loads local restaurants only when needed. Each edit rechecks the stored rules under the account lock.
 
 ## Ordering decisions
 
