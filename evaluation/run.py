@@ -103,6 +103,8 @@ async def run(args):
                     app.state.observe = observe
                     try:
                         await exercise(client, case, row)
+                    except httpx.HTTPStatusError as exc:
+                        row.update(error=type(exc).__name__,status=exc.response.status_code)
                     except Exception as exc:
                         row["error"] = type(exc).__name__
                     report["cases"].append(row)
@@ -128,4 +130,7 @@ if __name__ == "__main__":
         parser.error("Supply distinct intent IDs between 1 and 40.")
     asyncio.run(run(args))
     from .score import summarize
-    print(json.dumps(summarize(json.loads(args.output.read_text(encoding="utf8"))), indent=2))
+    summary = summarize(json.loads(args.output.read_text(encoding="utf8")))
+    print(json.dumps(summary, indent=2))
+    if summary["passed"] != (len(args.ids) if args.ids else 40):
+        raise SystemExit(1)

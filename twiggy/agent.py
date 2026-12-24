@@ -359,8 +359,10 @@ def workflow(call, parse, budget, emit=None):
 
 async def chat_turn(settings, token, message, memory, budget, emit=None, observe=None, shared=None):
     trace = []
+    # Gemini may still be running after view_cart. Discard idle connections
+    # before the API server's five-second keep-alive boundary. Never replay writes.
     async with httpx.AsyncClient(headers={"Authorization":"Bearer "+token}, timeout=30,
-                                 trust_env=False) as http:
+                                 limits=httpx.Limits(keepalive_expiry=2.0), trust_env=False) as http:
         async with streamable_http_client(settings.mcp_url, http_client=http) as (reader, writer, _):
             async with ClientSession(reader, writer) as session:
                 await session.initialize()
@@ -375,7 +377,7 @@ async def chat_turn(settings, token, message, memory, budget, emit=None, observe
                         result = await session.call_tool(name, args)
                         if result.isError:
                             info["error"] = "rejected"
-                    except Exception as exc:
+                    except (Exception, asyncio.CancelledError) as exc:
                         info["error"] = type(exc).__name__
                         raise
                     finally:
