@@ -30,11 +30,13 @@ def test_resume_and_budget(tmp_path,monkeypatch):
     with TestClient(app) as c:
         assert snapshot()["messages"][-1]["question"]=="cart"
         assert snapshot()["order_budget"]==4000
+        assert snapshot()["active_limit"]==4000
         assert "place_order" not in ask("yes")["trace"]
         assert ask("cart")["confirm"]
         assert ask("yes")["confirm"]
         assert ask("yes")["receipt"]["total"]==3430
         assert snapshot()["order_budget"] is None
+        assert snapshot()["active_limit"]==400
         assert snapshot()["profile"]["budget"]==400
         assert c.delete("/api/history",headers=h).is_success
         assert snapshot()["messages"]==[] and len(c.get("/api/orders",headers=h).json())==1

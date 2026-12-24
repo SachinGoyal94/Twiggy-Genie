@@ -13,7 +13,7 @@ type Props = {token:string, initialCart:Cart, historyRows:Message[], onHistory:(
 type EventData =
   | {type:'tool',name:string}
   | {type:'preview',text:string,cart:Cart}
-  | {type:'done',reply:string,trace:string[],cart:Cart,picks?:Pick[],quantity?:number,swap?:boolean,confirm?:boolean,receipt?:Order,proposal?:number,order_budget?:number}
+  | {type:'done',reply:string,trace:string[],cart:Cart,picks?:Pick[],quantity?:number,swap?:boolean,confirm?:boolean,receipt?:Order,proposal?:number,order_budget?:number,active_limit?:number}
   | {type:'error',message:string}
 
 const labels:Record<string,string> = {
@@ -202,7 +202,8 @@ export default function Chat({token,initialCart,historyRows,onHistory,defaultBud
           turn.picks=event.picks
           turn.confirm=event.confirm
           turn.proposal=event.proposal
-          if(event.order_budget)setLimit(event.order_budget)
+          const active=event.active_limit??event.order_budget
+          if(active)setLimit(active)
           if(event.receipt||(!event.cart.items.length&&cart.items.length))setLimit(defaultBudget)
           turn.quantity=event.quantity
           turn.swap=event.swap

@@ -166,6 +166,7 @@ def build(settings):
         saved = store.context
         return {"profile":store.user.profile, "cart":store.cart(),
                 "messages":saved.messages if saved else [],
+                "active_limit":(saved.rules if saved else {}).get("cap",store.profile.budget),
                 "order_budget":saved.order_budget if saved else None}
 
     @app.put("/api/profile")
@@ -303,6 +304,8 @@ def build(settings):
                         raise
                     raise HTTPException(502, "Review your cart before retrying.") from None
                 memory["last_reply"] = result["reply"]
+                if result["cart"]["items"]:
+                    result["active_limit"] = memory.get("constraints", {}).get("cap",budget)
                 await run_in_threadpool(remember, owner, body.message, result)
                 return result
 

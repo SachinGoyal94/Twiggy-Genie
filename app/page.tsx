@@ -46,7 +46,7 @@ export default function Page() {
     const session=await request('session',key,undefined,'GET')
     setHistoryRows(session.messages)
     setProfile(session.profile)
-    setOrderBudget(session.order_budget)
+    setOrderBudget(session.active_limit)
     setCart(session.cart)
     setCity(session.profile.city)
   }
@@ -166,7 +166,7 @@ export default function Page() {
         setBusy(true);setError('')
         try{
           const data=await request('session',token,undefined,'GET')
-          setProfile(data.profile);setCart(data.cart);setHistoryRows(data.messages);setOrderBudget(data.order_budget)
+          setProfile(data.profile);setCart(data.cart);setHistoryRows(data.messages);setOrderBudget(data.active_limit)
           setMustClear(data.cart.items.length>0);setEditing(true);setMode('profile')
         }catch{setError('Could not load your preferences. Try again.')}finally{setBusy(false)}
       }}><Settings2 size={17}/>Profile</button>}
