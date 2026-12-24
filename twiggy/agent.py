@@ -102,7 +102,7 @@ async def interpret(message, settings, observe=None, shared=None):
         # At most one last retry for a transient failure. Only inference is retried.
         for attempt, model in enumerate([*models, models[0]]):
             start = time.perf_counter()
-            stats = {"model":model}
+            stats = {"model":model,"attempt":attempt+1,"fallback":model!=models[0]}
             try:
                 async with asyncio.timeout(6 if attempt < 2 else 8):
                     result = await client.models.generate_content(
@@ -368,11 +368,17 @@ async def chat_turn(settings, token, message, memory, budget, emit=None, observe
                     if emit:
                         emit({"type": "tool", "name": name})
                     start = time.perf_counter()
+                    info = {"name":name}
                     try:
                         result = await session.call_tool(name, args)
+                        if result.isError:
+                            info["error"] = "rejected"
+                    except Exception as exc:
+                        info["error"] = type(exc).__name__
+                        raise
                     finally:
                         if observe:
-                            observe("tool", {"name":name}, start)
+                            observe("tool", info, start)
                     if result.isError:
                         raise AgentError("The cart or confirmation may have changed. Please review your cart.")
                     return result.structuredContent

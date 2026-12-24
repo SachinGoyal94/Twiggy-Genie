@@ -1,4 +1,5 @@
 import time
+import json
 from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import patch
 
@@ -45,6 +46,23 @@ def test_probe_requires_seed(tmp_path):
         assert c.get("/ready").status_code==503
         initialize(app.state.engine)
         assert c.get("/ready").json()=={"status":"ready"}
+
+
+def test_operational_events_do_not_log_user_data(tmp_path,monkeypatch):
+    from twiggy.telemetry import logger, observer
+    records = []
+    monkeypatch.setattr(logger,"info",lambda raw:records.append(json.loads(raw)))
+    with TestClient(application(tmp_path)) as c:
+        h = user(c)
+        response = c.get("/api/orders/private-order-id?secret=neverlog",headers=h)
+        assert response.status_code==409
+        record = records[-1]
+        assert record["route"]=="/api/orders/{order_id}"
+        assert record["request_id"]==response.headers["X-Request-ID"]
+        assert record["status"]==409 and record["ms"]>=0
+    observer(None)("model",dict(model="example",attempt=2,fallback=True,message="neverlog"),time.perf_counter())
+    assert records[-1]["fallback"] is True
+    assert not any(secret in str(records) for secret in ("tg_","Private street","private-order-id","neverlog"))
 
 
 def user(c, **extra):

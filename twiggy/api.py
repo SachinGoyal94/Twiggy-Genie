@@ -14,6 +14,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.exceptions import RequestValidationError
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from .security import Ingress, Limits, transport, validate_production
+from .telemetry import RequestEvents, event, observer
 from .groups import Join, Contribution, guest, share
 from .preferences import COMMAND, negotiate, update_profile
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -59,6 +60,7 @@ def build(settings):
         app.add_middleware(TrustedHostMiddleware, allowed_hosts=[
             "localhost", "127.0.0.1", urlsplit(settings.public_api_origin).hostname], www_redirect=False)
     app.add_middleware(Ingress, settings=settings, limits=limits)
+    app.add_middleware(RequestEvents)
 
     @app.get("/health")
     def health():
@@ -292,7 +294,7 @@ def build(settings):
                     else:
                         result = await chat_turn(settings, token, body.message, memory, budget,
                                                  events.put_nowait if stream else None,
-                                                 getattr(app.state, "observe", None), getattr(app.state, "model", None))
+                                                 observer(getattr(app.state, "observe", None)), getattr(app.state, "model", None))
                         if proposal and text in {"no","yes","confirm","cancel"}:
                             result["reply"] = "Budget unchanged. Request a new amount if needed."
                 except (ExceptionGroup, asyncio.CancelledError) as exc:
@@ -308,10 +310,12 @@ def build(settings):
             return await execute()
 
         async def produce():
+            start = time.perf_counter()
             try:
                 result = await execute()
                 events.put_nowait({"type":"done", **result})
-            except Exception:
+            except Exception as exc:
+                event("stream_error",start,error=type(exc).__name__)
                 events.put_nowait({"type":"error", "message":"Review your cart before retrying."})
 
         async def event_stream():
