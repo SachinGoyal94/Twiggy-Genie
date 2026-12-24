@@ -76,7 +76,7 @@ class Token(Base):
     __tablename__ = "tokens"
     digest: Mapped[str] = mapped_column(String(64), primary_key=True)
     owner: Mapped[str] = mapped_column(ForeignKey("accounts.id"))
-    expires: Mapped[int]
+    expires: Mapped[int] = mapped_column(index=True)
 
 
 class GroupLink(Base):
@@ -84,7 +84,7 @@ class GroupLink(Base):
     owner: Mapped[str] = mapped_column(ForeignKey("accounts.id"), primary_key=True)
     digest: Mapped[str] = mapped_column(String(64), unique=True)
     restaurant: Mapped[str]
-    expires: Mapped[int]
+    expires: Mapped[int] = mapped_column(index=True)
     rules: Mapped[dict] = mapped_column(JSON)
 
 
@@ -127,12 +127,21 @@ def transaction(engine):
         yield session
 
 
-def initialize(engine):
-    source = Path(__file__).resolve().parents[1] / "dataset_twiggy_genie_v1"
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def migrate(engine):
+    from alembic import command
+    from alembic.config import Config
+    config = Config(str(ROOT / "alembic.ini"))
     with engine.begin() as connection:
-        if engine.dialect.name == "postgresql":
-            connection.execute(text("CREATE SCHEMA IF NOT EXISTS twiggy"))
-        Base.metadata.create_all(connection)
+        config.attributes["connection"] = connection
+        command.upgrade(config, "head")
+
+
+def initialize(engine):
+    migrate(engine)
+    source = ROOT / "dataset_twiggy_genie_v1"
     with transaction(engine) as session:
         for model, field in [(Restaurant, "city"), (Dish, "restaurant_id")]:
             existing = set(session.scalars(select(model.id)))
@@ -145,4 +154,7 @@ def initialize(engine):
 
 if __name__ == "__main__":
     settings = Settings()
-    initialize(database(settings.database_url_unpooled or settings.database_url))
+    url = settings.database_url_unpooled or settings.database_url
+    if settings.production and not url.startswith(("postgresql://","postgresql+psycopg://")):
+        raise ValueError("Production initialization requires PostgreSQL")
+    initialize(database(url))
