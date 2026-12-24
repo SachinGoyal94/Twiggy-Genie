@@ -1,10 +1,10 @@
 # Twiggy Genie
 
-Local FastAPI commerce backend and Streamable HTTP MCP server. See the [architecture](ARCHITECTURE.md), [implementation plan](IMPLEMENTATION_PLAN.md), [agent design](AGENT_DESIGN.md), [security model](SECURITY.md) and [evaluation protocol](EVALUATION.md).
+Twiggy Genie combines a Next.js ordering assistant, FastAPI commerce backend and authenticated Streamable HTTP MCP server. See the [deployment checklist](DEPLOYMENT.md) for the web and API environments, migration command, grading endpoint and hosted Inspector test. See the [architecture](ARCHITECTURE.md), [implementation plan](IMPLEMENTATION_PLAN.md), [agent design](AGENT_DESIGN.md), [security model](SECURITY.md) and [evaluation protocol](EVALUATION.md).
 
 ## Local development
 
-Use Python 3.13 from the repository root. No keys are needed for local commerce or MCP tests. Run in PowerShell.
+Use Python 3.13 and Node 24 from the repository root. No keys are needed for local commerce or MCP tests. Run in PowerShell.
 
 ```powershell
 python -m venv .venv
@@ -14,7 +14,7 @@ python -m venv .venv
 .venv\Scripts\python.exe -m uvicorn twiggy.api:app --host 127.0.0.1 --port 8000
 ```
 
-The seed command creates missing tables and inserts missing catalogue IDs. SQLite defaults to twiggy.sqlite. Interactive REST docs are at http://127.0.0.1:8000/docs. The simulator advances every 30 seconds and allows cancellation before PREPARING.
+The seed command runs Alembic upgrades and inserts missing catalogue IDs. GET /health checks the API process and GET /ready checks database access and catalogue counts. SQLite defaults to twiggy.sqlite. Interactive REST docs are at http://127.0.0.1:8000/docs. The simulator advances every 30 seconds and allows cancellation before PREPARING.
 
 ## Web and agent
 
@@ -70,9 +70,9 @@ Connect MCP Inspector via Streamable HTTP to http://127.0.0.1:8000/mcp with the 
 3. Call preview_order. Present the quote and wait for user approval. For totals above ₹2,000, call preview_order again with approved_id equal to the first confirmation_id after approval. Show the second quote and wait for a second yes.
 4. Call place_order with the latest confirmation_id. Include second_confirmation=true only after the second yes for a high-value order. Call track_order or cancel_order with order_id.
 
-## Live evaluation on 23 December 2026
+## Live evaluation through 24 December 2026
 
-These runs used fresh accounts for each of the 40 supplied IDs, real Gemini text requests and the official MCP client over HTTP. The local test server used disposable SQLite and simulated checkout. These figures cover the 13 distinct phrases and their profile variations.
+Each run used fresh accounts for all 40 supplied IDs and the official MCP client over HTTP. In the latest run 35 cases used live Gemini and five simple dietary requests used deterministic parsing. The local test server used disposable SQLite and simulated checkout. These figures cover the 13 distinct phrases and their profile variations.
 
 | Run | Passed | Constraint violations | Mean MCP calls | Mean latency | P95 latency | Measured usage at list prices | Unpriced attempts |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -80,11 +80,12 @@ These runs used fresh accounts for each of the 40 supplied IDs, real Gemini text
 | [Intermediate](evaluation/intermediate.json) | 33/40 | 0 | 3.25 | 4.73 s | 13.35 s | $0.005612 | 13 |
 | [Initial passing run](evaluation/final.json) | 40/40 | 0 | 3.55 | 4.03 s | 12.08 s | $0.006396 | 11 |
 | [Release checks](evaluation/release.json) | 40/40 | 0 | 3.55 | 3.78 s | 8.82 s | $0.006365 | 5 |
-| [Current build](evaluation/improvements.json) | 40/40 | 0 | 3.55 | 2.96 s | 6.20 s | $0.006237 | 6 |
+| [Earlier improvements](evaluation/improvements.json) | 40/40 | 0 | 3.55 | 2.96 s | 6.20 s | $0.006237 | 6 |
+| [Latest verified build](evaluation/verified.json) | 40/40 | 0 | 3.80 | 2.39 s | 6.86 s | $0.005861 | 4 |
 
 The current build placed 17 confirmed simulated orders, refused 11 conflicting requests, clarified 6 ambiguous requests and handled 6 unavailable or blocked requests. These six include a missing restaurant and the ₹400 office order. Pune has no available paneer biryani. The runner credits the budget-preserving follow-up on ID 5. The high-value gate passed a separate ₹3,430 two-approval regression. The [evaluation protocol](EVALUATION.md) explains each scoring decision.
 
-Mean first response for the current build was 2.75 s. Six primary requests returned HTTP 503 and recovered on the fallback. Estimates cover reported Gemini text usage only. The database for these runs was local. Hosted PostgreSQL, voice and browser latency are separate, and provider availability varied across runs.
+Mean first response in the latest run was 2.19 s. Three timeouts and one HTTP 503 on the primary recovered on the fallback. A separate [overlapping run](evaluation/release-candidate.json) scored 39/40 after a rate limit and a fallback timeout. Run the suites sequentially. Estimates cover reported Gemini text usage only. The database for these runs was local. Hosted PostgreSQL, voice and browser latency are separate, and provider availability varied across runs.
 
 ### Earlier measurements
 
@@ -99,13 +100,13 @@ On ID 12, the baseline dropped “egg” from “egg fried rice” and silently 
 Use the first command to reproduce the benchmark and the second to inspect the saved results without an API call.
 
 ```powershell
-.venv\Scripts\python.exe -m evaluation.run evaluation/new-run.json
-.venv\Scripts\python.exe -m evaluation.score evaluation/improvements.json
+.venv\Scripts\python.exe -m evaluation.run evaluation/new-run.json --interval 4.6
+.venv\Scripts\python.exe -m evaluation.score evaluation/verified.json
 ```
 
 ## Release checks
 
-The [current adversarial run](evaluation/preflight.json) passed **100/100** across ten groups. All scenarios used a fresh account. There were 50 distinct chat prompts and 50 API or multi-step cases. Fifteen scenarios reached Gemini, costing an estimated $0.002391 in reported text usage. Only the replay setup and the deliberate two-approval checkout created simulated orders. The [evaluation protocol](EVALUATION.md) includes the original miss, fix and scoring boundaries.
+The [current adversarial run](evaluation/release-candidate-adversarial.json) passed **100/100** across ten groups. All scenarios used a fresh account. There were 50 distinct chat prompts and 50 API or multi-step cases. Fifteen scenarios reached Gemini, costing an estimated $0.002229 in reported text usage. Six attempts had no usable token counts. Only the replay setup and the deliberate two-approval checkout created simulated orders. The [evaluation protocol](EVALUATION.md) includes the original miss, fix and scoring boundaries.
 
 ```powershell
 .venv\Scripts\python.exe -X utf8 -m evaluation.adversarial evaluation/new-challenge.json
@@ -128,10 +129,24 @@ npm.cmd run build
 
 Copy .env.example to .env if needed. A PostgreSQL URL must use a role allowed to create the private twiggy schema for initialization. Use a dedicated development project. The optional POST /api/profile endpoint expects a Neon Better Auth JWT in Authorization and a JSON profile. Use PUT /api/profile with the Twiggy bearer to edit preferences. With a nonempty cart, submit clear_cart=true only after user consent. Returning users can exchange the JWT with an empty body to preserve their profile.
 
-32 offline tests cover group ordering, authentication, provider limits, host and origin checks, meal periods, injected data, confirmation replay, concurrency and evaluation scoring. Use DATABASE_URL for pooled queries and DATABASE_URL_UNPOOLED for bootstrap. Set NEON_AUTH_BASE_URL and NEON_AUTH_JWKS_URL from the same branch. Re-run the seed command for existing databases to add the group_links and conversations tables.
+The Python suite has 46 tests. Set TEST_POSTGRES_URL to a dedicated test database to include the PostgreSQL migration test. It creates and removes one disposable schema. Without it, 45 tests run and one is skipped. The tests cover group ordering, authentication, provider limits, host and origin checks, meal periods, injected data, confirmation replay, concurrency and evaluation scoring. Use DATABASE_URL for pooled queries and DATABASE_URL_UNPOOLED for bootstrap. Set NEON_AUTH_BASE_URL and NEON_AUTH_JWKS_URL from the same branch. Run the seed command for existing databases to upgrade the schema before deploying.
 
 Follow [deployment controls](SECURITY.md) for production mode. Set PRODUCTION=true and supply the exact HTTPS origins. Keep ENABLE_EVAL=true only on the isolated assignment instance that requires the evaluation endpoint. Public HTTPS and hosted Inspector validation remain pending. No shared test logins are published.
 
+## Browser and build checks
+
+The browser suite launches an isolated venv API on port 8107 and a Next.js test server on 3107. It uses a local identity fixture with signed JWTs and real backend verification. It tests profile creation and restoration, mobile checkout, cancellation, stale confirmations, budget changes and two-user group ordering. It does not contact the real email service.
+
+```powershell
+npm.cmd ci
+npx.cmd playwright install chromium
+node --test tests/frontend-config.test.mjs
+npm.cmd run test:e2e
+npm.cmd run build
+```
+
+Set PLAYWRIGHT_CHANNEL=chrome to use installed Chrome. GitHub Actions runs the Python and browser checks, builds the web app, verifies MCP Inspector and exercises the Docker container without real provider keys. Live evaluations run separately.
+
 ## AI usage log
 
-Codex reviewed the supplied assignment, dataset and read-only portfolio governance pattern, drafted design documents, scaffolded the Python backend and authored and ran local tests. Codex implemented and ran the evaluation harness and added deterministic catalogue, user-input and approval checks. Codex also implemented the profile editor, durable chat history, one-order budget changes and adversarial checks. No portfolio source files are dependencies.
+Codex reviewed the supplied assignment, dataset and read-only portfolio governance pattern, drafted design documents, scaffolded the Python backend and authored and ran local tests. Codex implemented and ran the evaluation harness and added deterministic catalogue, user-input and approval checks. Codex also implemented the profile editor, durable chat history, one-order budget changes and adversarial checks. Codex added the named-edit checks, migration revisions, production settings, request telemetry, hosted Inspector mode, Docker packaging and CI/browser tests. No portfolio source files are dependencies.

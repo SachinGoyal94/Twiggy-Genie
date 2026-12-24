@@ -1,19 +1,19 @@
 # Ordering evaluation
 
-Run from the repository root in PowerShell with Python 3.13 and the project dependencies. Only the live command uses the Gemini API key in `.env`. It sends the supplied synthetic requests to Gemini. The script binds a random loopback port, seeds a temporary SQLite database and disposes of it afterwards. No existing customer account or hosted database is used by the benchmark.
+Run from the repository root in PowerShell with Python 3.13 and the project dependencies. The live suites use the Gemini API key in `.env`. Run them one at a time. It sends the supplied synthetic requests to Gemini. The script binds a random loopback port, seeds a temporary SQLite database and disposes of it afterwards. No existing customer account or hosted database is used by the benchmark.
 
 ```powershell
-.venv\Scripts\python.exe -m evaluation.run evaluation/new-run.json
-.venv\Scripts\python.exe -m evaluation.score evaluation/baseline.json evaluation/intermediate.json evaluation/final.json
+.venv\Scripts\python.exe -m evaluation.run evaluation/new-run.json --interval 4.6
+.venv\Scripts\python.exe -m evaluation.score evaluation/verified.json
 .venv\Scripts\python.exe -m pytest -q
 ```
 
-For a smaller live run, append `--ids 5 12 13` to the first command. The default interval of 4.25 seconds spaces the starts of consecutive cases. Re-scoring saved traces is offline. Use a new filename for each run. The versioned reports include UTC start, Python version, OS and SHA-256 fingerprints of the dataset and application sources. The code was evaluated in an uncommitted workspace.
+For a smaller live run, append `--ids 5 12 13` to the first command. The default interval of 4.25 seconds spaces the starts of consecutive cases. Re-scoring saved traces is offline. Use a new filename for each run. The versioned reports include UTC start, Python version, OS and SHA-256 fingerprints of the dataset and application sources. The [latest supplied run](evaluation/verified.json) and [adversarial report](evaluation/release-candidate-adversarial.json) have matching application and dataset fingerprints. A failing case now returns a nonzero exit code.
 
 ## What each case exercises
 
 - The 40 IDs contain 13 distinct requests. All 40 receive fresh profile-specific bearer tokens, even when the wording repeats. An omitted profile budget defaults to ₹500.
-- The runner calls FastAPI over HTTP. LangGraph extracts a typed intent using live Gemini, then uses the official MCP client over Streamable HTTP. Each recorded tool observation is an actual client invocation. The runner independently reads the saved cart and recent orders after each turn.
+- The runner calls FastAPI over HTTP. LangGraph uses deterministic shortcuts or a typed live Gemini intent and the official MCP client over Streamable HTTP. The initial cart read runs concurrently with intent parsing. Each recorded tool observation is an actual client invocation. The runner independently reads the saved cart and recent orders after each turn.
 - For actionable requests, the script selects the first suggested option when needed. It only sends yes after a preview and allows at most two approval turns. It stops on clarification, refusal or unavailable items. The checker compares each order to its preceding quote, including quantities and the final total. Saved arrays contain dish ID, quantity and ETA in minutes. No auth tokens, confirmation IDs, addresses, raw descriptions, customer messages or order IDs are saved.
 - The checker independently scans the v1 catalogue by city, open status, diet, allergens, budget, dish, cuisine and quantity. It recomputes travel from city centroids at 25 km/h and adds preparation time. Spicy requires level 4 or higher. Under is strict. A wrong dish silently added to the cart is an unauthorized substitution even when safe to eat. Violation counts are affected scenarios per category. A timeout remains a failure unless recovered within the same turn.
 - For an eligible order, success requires a confirmed, persisted checkout. A refusal must ask one follow-up without changing the cart and have no eligible exact match. The six ambiguous requests require a single clarifying question without picks or a cart mutation. For “light” the dataset provides no nutrition data, so the check enforces the explicit Jain requirement only. The metric measures scripted outcomes rather than subjective conversation quality.
@@ -46,6 +46,13 @@ The first 50 are distinct chat prompts. The remaining 50 test API boundaries and
 The [initial challenge](evaluation/challenge.json) missed case 45. Only the cart read ran for “Add a dabeli below Rs 200”. The complete dish-and-price grammar now resolves this request to an inclusive cap of ₹199. A trailing condition prevents this shortcut. The [first rerun](evaluation/challenge-final.json) passed all 100. The demo profile excludes peanuts, so the same request must be refused there. The actual test profile for case 45 has no allergen exclusions.
 
 The [pre-deployment run](evaluation/preflight.json) repeated the suite after adding the fresh-view safeguard. It passed 100/100. Its application and dataset fingerprints match the [40-intent run](evaluation/improvements.json). The report contains the runner fingerprint, final cart total and order count per scenario. Only cases 82 and 100 created an order. The separate reload regression runs in tests/test_preferences.py.
+
+## Release checks on 24 December
+
+- The [first run](evaluation/submission.json) asked for clarification on a gluten-free Jain meal in ID 37. The complete diet-and-exclusion grammar now offers eligible dishes. Requests with additional qualifiers still use the full interpreter.
+- The [second run](evaluation/submission-transport.json) had a transport failure on ID 36 after roughly five seconds of inference. The exact network cause was unavailable. Idle MCP sockets now expire after two seconds. A delayed-inference regression asserts one add and one preview without an order. The [first challenge run](evaluation/submission-adversarial.json) passed 100/100.
+- The [overlapping run](evaluation/release-candidate.json) recorded 39/40. ID 33 hit HTTP 429 twice with a fallback timeout. The cart remained empty and no order was created. The [adversarial suite](evaluation/release-candidate-adversarial.json) passed 100/100 with 15 model-backed scenarios and 21 attempts. Mean case time was 945.5 ms and p95 was 2,481.57 ms.
+- The [isolated rerun](evaluation/verified.json) used a 4.6-second minimum case interval and passed 40/40. All 40 IDs were rerun on the same application as the overlapping evaluation. No partial cases were merged. The initial cart read, tool calls and application logs exclude bearer credentials and raw model prompts from the saved telemetry.
 
 ## Catalogue limitations
 
