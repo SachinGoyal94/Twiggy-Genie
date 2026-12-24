@@ -1,0 +1,13 @@
+**
+!requirements.lock
+!alembic.ini
+!migrations/
+!migrations/**
+!twiggy/
+!twiggy/**/*.py
+!twiggy/*.py
+!dataset_twiggy_genie_v1/
+!dataset_twiggy_genie_v1/restaurants.json
+!dataset_twiggy_genie_v1/dishes.json
+**/__pycache__/
+**/*.pyc
