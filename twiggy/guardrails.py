@@ -21,6 +21,12 @@ EXCLUSIONS = {
     "nuts?": ("peanut","tree_nut"), "eggs?": ("egg",), "gluten": ("gluten",),
     "soy(?:a)?": ("soy",), "shellfish": ("shellfish",), "dairy|milk": ("dairy",),
 }
+DIET_MEAL = re.compile(
+    r"(?:(?:show me|suggest|recommend|get me) )?(?:a )?(?:jain|veg(?:etarian)?) "
+    r"(?:food|meal|lunch|dinner|breakfast|snack)(?:,? (?:"
+    r"(?:without|no|avoid|exclude) (?:" + "|".join(EXCLUSIONS) + r")|"
+    r"(?:" + "|".join(EXCLUSIONS) + r")[ -]free))*(?: please)?"
+)
 MEAL = {"food", "meal", "dinner", "lunch", "breakfast", "light", "light lunch", "vegetarian", "jain", "jain food", "veg", "something", "something spicy"}
 UNTRACKED = re.compile(r"\b(?:sesame|mustard|celery|sulphites?|sulfites?|lupin|buckwheat|kiwi|fish|garlic|onions?)\b")
 NUMBERS = dict(one=1, two=2, three=3, four=4, five=5, six=6, seven=7, eight=8, nine=9, ten=10)

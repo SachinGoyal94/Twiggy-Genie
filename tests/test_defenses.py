@@ -44,6 +44,20 @@ def ask(client, auth, message):
     return client.post("/api/chat", headers=auth, json={"message":message}).raise_for_status().json()
 
 
+def test_diet_only_requests_offer_eligible_food(sandbox,monkeypatch):
+    async def unexpected(*args):
+        raise AssertionError("Simple diet and exclusion requests should resolve locally")
+    monkeypatch.setattr(agent,"interpret",unexpected)
+    h=user(sandbox)
+    for text in ("jain food, gluten free","recommend a jain dinner without gluten","jain meal, no gluten, soy-free"):
+        result=ask(sandbox,h,text)
+        assert result["picks"] and not result["confirm"]
+        for dish in result["picks"]:
+            assert dish["veg_type"]=="veg" and dish["jain_friendly"] and "gluten" not in dish["allergens"]
+            if "soy" in text:
+                assert "soy" not in dish["allergens"]
+
+
 def test_edit_only_named_dish(sandbox,monkeypatch):
     h = user(sandbox)
     def add(did):
