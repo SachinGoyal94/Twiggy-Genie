@@ -1,8 +1,12 @@
 import {test,expect,type Page} from '@playwright/test'
+import {randomUUID} from 'node:crypto'
+
+const hosted = process.env.TWIGGY_HOSTED_CHECK === '1'
 
 const button = (page:Page,name:string|RegExp)=>page.getByRole('button',{name,exact:typeof name==='string'})
 
 async function authFixture(page:Page){
+  if(hosted) return
   // Only the external identity provider is simulated. The API verifies the signed JWT over JWKS.
   const user = {id:'playwright',name:'Test User',email:'test@example.invalid',emailVerified:true}
   let signedIn = false
@@ -45,9 +49,20 @@ async function cart(page:Page){
 test('sign in, verified profile exchange, persistence and sign out',async({page})=>{
   await authFixture(page)
   await page.goto('/')
-  await page.getByPlaceholder('you@example.com').fill('test@example.invalid')
-  await page.getByPlaceholder('Enter your password').fill('fixture-password')
-  await button(page,'Sign in').click()
+  const email = hosted ? `twiggy-check-${randomUUID()}@example.invalid` : 'test@example.invalid'
+  const password = hosted ? randomUUID() : 'fixture-password'
+  const login = async()=>{
+    await page.getByPlaceholder('you@example.com').fill(email)
+    await page.getByPlaceholder('Enter your password').fill(password)
+    await button(page,'Sign in').click()
+  }
+  if(hosted){
+    await button(page,'Create account').click()
+    await page.getByLabel('Full name').fill('Twiggy Release Test')
+    await page.getByPlaceholder('you@example.com').fill(email)
+    await page.getByPlaceholder('At least 8 characters').fill(password)
+    await button(page,'Create account').click()
+  }else await login()
   await page.getByLabel('Address',{exact:true}).fill('Test delivery address')
   await page.getByLabel('Default budget',{exact:false}).fill('750')
   await button(page,'Start ordering').click()
@@ -57,6 +72,12 @@ test('sign in, verified profile exchange, persistence and sign out',async({page}
   await expect(button(page,/^Add /).first()).toBeVisible()
   await button(page,'Sign out').click()
   await expect(button(page,'Sign in')).toBeVisible()
+  if(hosted){
+    await login()
+    await expect(button(page,/Budget ₹750/)).toBeVisible()
+    await button(page,'Sign out').click()
+    await expect(button(page,'Sign in')).toBeVisible()
+  }
 })
 
 test('mobile reload drops stale approvals, explicit checkout streams status and cancels',async({page})=>{
@@ -78,6 +99,7 @@ test('mobile reload drops stale approvals, explicit checkout streams status and 
   page.once('dialog',d=>d.accept())
   await button(page,'Cancel order').click()
   await expect(page.getByRole('heading',{name:'Order cancelled'})).toBeVisible()
+  await button(page,'Exit demo').click()
 })
 
 test('two separate users share a cart, only the host can review and order',async({page,browser})=>{
@@ -107,5 +129,7 @@ test('two separate users share a cart, only the host can review and order',async
     await expect(page.getByText(/Invitations closed/)).toBeVisible()
     await button(guest,'Refresh menu').click()
     await expect(guest.getByRole('alert').filter({hasText:'invitation has closed'})).toBeVisible()
+    await button(guest,'Exit demo').click()
+    await button(page,'Exit demo').click()
   }finally{await guest.close()}
 })
