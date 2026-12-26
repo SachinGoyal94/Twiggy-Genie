@@ -1,6 +1,6 @@
 # Twiggy Genie
 
-[Live demo](https://twiggy-genie-pied-mu.vercel.app/) · [API readiness](https://twiggy-genie-api-lv6i.onrender.com/ready) · [Walkthrough](WALKTHROUGH.md) · [Automated checks](https://github.com/SachinGoyal94/Twiggy-Genie/actions/workflows/checks.yml)
+[Live demo](https://twiggygenie-ai.vercel.app/) · [API readiness](https://twiggy-genie-api-lv6i.onrender.com/ready) · [Walkthrough](WALKTHROUGH.md) · [Automated checks](https://github.com/SachinGoyal94/Twiggy-Genie/actions/workflows/checks.yml)
 
 Choose **Try a demo order** and send **Add a masala dosa below Rs 400**. Review the price before confirming. All orders and deliveries are simulated. Use a fictional address when testing a new account. The free API can take about a minute to wake up after inactivity. Open [readiness](https://twiggy-genie-api-lv6i.onrender.com/ready) and wait for `{"status":"ready"}` before running an automated client.
 
@@ -35,6 +35,8 @@ python -m venv .venv
 The seed command runs Alembic upgrades and inserts missing catalogue IDs. GET /health checks the API process and GET /ready checks database access and catalogue counts. SQLite defaults to twiggy.sqlite. Interactive REST docs are at http://127.0.0.1:8000/docs. The simulator advances every 30 seconds and allows cancellation before PREPARING.
 
 ## Web and agent
+
+The production web origin is `https://twiggygenie-ai.vercel.app`. Render uses it as `WEB_ORIGIN` and Neon Auth trusts it for browser sign-in. Vercel stores `NEON_AUTH_BASE_URL` and `NEON_AUTH_COOKIE_SECRET` as production Secrets. The [deployment checklist](DEPLOYMENT.md) covers changes to this setup.
 
 Run FastAPI on port 8000 as above. Configure Neon Auth using .env.example and set NEON_AUTH_COOKIE_SECRET in .env.local to a random value of at least 32 characters. In a second terminal run npm ci and npm run dev. Visit http://localhost:3000 for sign-up, sign-in and profile setup.
 

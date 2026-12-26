@@ -1,12 +1,14 @@
 # Twiggy Genie release checklist
 
-The grading environment uses [Next.js on Vercel](https://twiggy-genie-pied-mu.vercel.app/), [one FastAPI worker on Render](https://twiggy-genie-api-lv6i.onrender.com/ready) in Singapore and Neon PostgreSQL. All orders are simulated. Vercel follows GitHub main. Render auto-deploy is off. Explicitly deploy changes to the Python app or its container, then verify the serving revision. The [free service](https://render.com/docs/free) sleeps after inactivity.
+The grading environment uses [Next.js on Vercel](https://twiggygenie-ai.vercel.app/), [one FastAPI worker on Render](https://twiggy-genie-api-lv6i.onrender.com/ready) in Singapore and Neon PostgreSQL. All orders are simulated. Vercel follows GitHub main. Render auto-deploy is off. Explicitly deploy changes to the Python app or its container, then verify the serving revision. The [free service](https://render.com/docs/free) sleeps after inactivity.
 
 For the hosted browser tests, set `$env:TWIGGY_HOSTED_CHECK='1'` in a disposable PowerShell session and run `npm.cmd run test:e2e`. This targets the grading site, registers a synthetic account with a random password and exercises real auth. It assumes email codes are optional. Close the shell after testing so later test runs default to local fixtures.
 
 ## Configure the services
 
 Use separate secret stores. Keep database credentials, GEMINI_API_KEY and ELEVENLABS_API_KEY on the API. Build Next.js with the final API origin because the proxy destination is captured at build time. Values in .env.example are placeholders.
+
+On Vercel set both `NEON_AUTH_BASE_URL` and `NEON_AUTH_COOKIE_SECRET` to the write-only Secret type for Production. Redeploy after a change. For the live grading service, set Render's `WEB_ORIGIN` to `https://twiggygenie-ai.vercel.app` and `PUBLIC_API_ORIGIN` to `https://twiggy-genie-api-lv6i.onrender.com`. Register the same web origin in Neon Auth. Sign in again after switching domains because cookies and demo sessions are origin-specific.
 
 | Scope | Variables |
 | --- | --- |
