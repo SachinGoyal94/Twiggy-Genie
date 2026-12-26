@@ -20,13 +20,13 @@ jobs:
       NEON_AUTH_BASE_URL: https://fixture.invalid/auth
       NEON_AUTH_COOKIE_SECRET: placeholder-for-local-ci-build-only
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.13"
           cache: pip
           cache-dependency-path: requirements.lock
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: "24"
           cache: npm
@@ -59,13 +59,16 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Build and probe the non-root API container
         run: |
           docker build -t twiggy-api .
-          docker run --rm -d --name twiggy-test -p 127.0.0.1:8080:8080 \
+          docker run -d --name twiggy-test -p 127.0.0.1:8080:8080 \
             -e PORT=8080 -e PRODUCTION=false -e DATABASE_URL=sqlite:////tmp/demo.db twiggy-api
-          trap 'docker stop twiggy-test' EXIT
+          trap 'docker logs twiggy-test; docker rm -f twiggy-test' EXIT
           docker exec twiggy-test python -m twiggy.db
-          curl --fail --retry 8 --retry-connrefused --retry-delay 2 http://127.0.0.1:8080/health
-          curl --fail http://127.0.0.1:8080/ready
+          # Docker can accept TCP connections while Uvicorn is still importing the app.
+          for probe in health ready; do
+            curl --silent --show-error --fail --retry 20 --retry-all-errors --retry-delay 2 \
+              --max-time 5 --retry-max-time 60 "http://127.0.0.1:8080/$probe"
+          done
