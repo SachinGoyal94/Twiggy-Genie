@@ -1,0 +1,9 @@
+# Only the Next.js application belongs in a CLI upload.
+/*
+!app
+!package.json
+!package-lock.json
+!tsconfig.json
+!next.config.mjs
+.env*
+**/.env*
