@@ -5,7 +5,7 @@ import {Photo} from './Meals'
 
 async function request(token:string,path:string,method:string,body?:object){
   const res=await fetch('/commerce/group'+path,{method,cache:'no-store',
-    headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
+    headers:{Authorization:'Bearer '+token,...(body?{'Content-Type':'application/json'}:{})},
     body:body?JSON.stringify(body):undefined})
   if(!res.ok){
     const data=await res.json().catch(()=>({}))

@@ -100,6 +100,7 @@ test('mobile reload drops stale approvals, explicit checkout streams status and 
   await button(page,'Cancel order').click()
   await expect(page.getByRole('heading',{name:'Order cancelled'})).toBeVisible()
   await button(page,'Exit demo').click()
+  await expect(button(page,'Try a demo order')).toBeVisible()
 })
 
 test('two separate users share a cart, only the host can review and order',async({page,browser})=>{
@@ -130,6 +131,8 @@ test('two separate users share a cart, only the host can review and order',async
     await button(guest,'Refresh menu').click()
     await expect(guest.getByRole('alert').filter({hasText:'invitation has closed'})).toBeVisible()
     await button(guest,'Exit demo').click()
+    await expect(button(guest,'Try a demo order')).toBeVisible()
     await button(page,'Exit demo').click()
+    await expect(button(page,'Try a demo order')).toBeVisible()
   }finally{await guest.close()}
 })

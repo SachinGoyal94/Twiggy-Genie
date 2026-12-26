@@ -15,7 +15,7 @@ const allergies = ['peanut','tree_nut','soy','egg','dairy','gluten','shellfish']
 type Preferences={city:string,address:string,diet:string,budget:number,allergens:string[]}
 async function request(path:string, token:string, body?:object, method='POST') {
   const response = await fetch('/commerce/'+path, {
-    method, cache:'no-store', headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
+    method, cache:'no-store', headers:{Authorization:'Bearer '+token,...(body?{'Content-Type':'application/json'}:{})},
     body:body ? JSON.stringify(body) : undefined
   })
   if(!response.ok){

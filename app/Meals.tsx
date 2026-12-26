@@ -1,7 +1,11 @@
 import { useEffect, useState } from 'react'
+import { getImageProps } from 'next/image'
 import { Check, Clock3, Plus, Star, Bike, RefreshCw, Minus, ShoppingBag, Trash2 } from 'lucide-react'
 import sheet from './dishes.png'
 import type { Cart } from './Chat'
+
+// Keep the 7×7 grid intact and serve an optimized, cacheable 1200px sheet.
+const dishSheet = getImageProps({src: sheet, width: 600, alt: ''}).props.src
 
 const dishes = [
   'Aloo Paratha','Bhel Puri','Butter Chicken','Chettinad Chicken','Chicken Kathi Roll','Chilli Paneer','Chocolate Brownie',
@@ -19,7 +23,7 @@ export function Photo({name}:{name:string}){
   const x=[93,281,462,637,811,984,1163][index%7]
   const y=[96,286,471,654,832,999,1168][Math.floor(index/7)]
   return <div className="photo" aria-hidden style={{
-    backgroundImage:'url('+sheet.src+')',
+    backgroundImage:'url("'+dishSheet+'")',
     backgroundPosition:((x-80)/1094*100)+'% '+((y-80)/1094*100)+'%'
   }}/>
 }
