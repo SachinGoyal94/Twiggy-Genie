@@ -4,7 +4,7 @@ const python = process.platform === 'win32' ? '.venv\\Scripts\\python.exe' : '.v
 const api = 'http://127.0.0.1:8107'
 const web = 'http://127.0.0.1:3107'
 const hosted = process.env.TWIGGY_HOSTED_CHECK === '1'
-const grading = 'https://twiggy-genie-pied-mu.vercel.app'
+const grading = 'https://twiggygenie-ai.vercel.app'
 export default defineConfig({
   testDir: './tests/browser',
   workers: 1,

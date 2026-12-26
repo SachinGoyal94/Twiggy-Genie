@@ -33,7 +33,8 @@ async function authFixture(page:Page){
 
 async function demo(page:Page,url='/'){
   await authFixture(page)
-  await page.goto(url)
+  // The button checks readiness without waiting for unrelated images to finish loading.
+  await page.goto(url,{waitUntil:'domcontentloaded'})
   await button(page,'Try a demo order').click()
   await expect(button(page,'Exit demo')).toBeVisible()
 }
@@ -48,7 +49,7 @@ async function cart(page:Page){
 
 test('sign in, verified profile exchange, persistence and sign out',async({page})=>{
   await authFixture(page)
-  await page.goto('/')
+  await page.goto('/',{waitUntil:'domcontentloaded'})
   const email = hosted ? `twiggy-check-${randomUUID()}@example.invalid` : 'test@example.invalid'
   const password = hosted ? randomUUID() : 'fixture-password'
   const login = async()=>{
