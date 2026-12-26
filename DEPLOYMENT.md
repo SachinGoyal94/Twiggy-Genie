@@ -48,7 +48,13 @@ Use Node 24, npm ci, npm run build and npm start for the frontend. Keep the depl
 .venv\Scripts\python.exe tests/inspector_check.py --base-url https://api.example.com
 ```
 
-4. Check unauthorized access, a direct evaluation token, all eight tools, a guest contribution and two confirmations for totals above ₹2,000. Confirm that logs include request IDs, durations and fallback outcomes without bearer tokens or customer text.
+4. Exercise the actual web proxy and the API together. Use the final HTTPS origins, without paths. This creates two evaluation accounts, tests authentication, chat events, guest contributions, invalidated quotes and tracking, then cancels a simulated order. It clears chat and revokes tokens on exit. The order record remains in the grading database. Add `--audio path/to/request.mp3` for a third account and a short, non-sensitive voice request. That option sends audio to ElevenLabs and can consume Gemini and ElevenLabs credits. Reported seconds are individual observations, not benchmark percentiles.
+
+```powershell
+.venv\Scripts\python.exe tests/release_smoke.py --base-url https://api.example.com --web-url https://app.example.com
+```
+
+   Also check two confirmations for totals above ₹2,000. Confirm that logs include request IDs, durations and fallback outcomes without bearer tokens or customer text.
 5. Compare the public commit with the tested commit, verify the README and repository in a signed-out browser, and include the actual web and MCP URLs. Repository publication and hosting are separate release actions.
 
 If probes or checkout fail, stop routing new traffic to that release. Revert to a compatible application image. Restore the database from the reviewed backup if the preceding image requires an incompatible schema.
