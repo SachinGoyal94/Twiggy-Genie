@@ -157,7 +157,8 @@ def build(settings):
         with transaction(engine) as session:
             yield Commerce(session, owner)
 
-    Backend = Annotated[Commerce, Depends(service)]
+    # Release the account lock before the response can trigger another request.
+    Backend = Annotated[Commerce, Depends(service, scope="function")]
 
     conversations = {}
 
@@ -439,62 +440,64 @@ def build(settings):
     def cancel(store: Backend, order_id: str) -> Receipt:
         return store.track(order_id, cancel=True)
 
+    # FastMCP executes sync tools inline. A PostgreSQL row lock must never
+    # block the event loop that schedules the other transaction's commit.
     def run(action, *args):
         with transaction(engine) as session:
             return action(Commerce(session, owner_context.get()), *args)
 
     @mcp.tool()
-    def search_restaurants(cuisine: str = "", veg: bool = False, max_price: int | None = None,
+    async def search_restaurants(cuisine: str = "", veg: bool = False, max_price: int | None = None,
                            min_rating: float = 0, max_eta: int | None = None, min_spice: int = 1,
                            exclude: list[Allergen] | None = None, recommend: bool = False,
                            dish: str = "", restaurant: str = "", restaurant_id: str = "",
                            max_spice: int = 5, jain: bool = False, omit_id: str = "") -> Results:
         """Find open local restaurants with qualifying dishes. ETA in minutes, price in rupees."""
-        return run(Commerce.search, Filters(cuisine=cuisine, veg=veg, max_price=max_price,
+        return await run_in_threadpool(run, Commerce.search, Filters(cuisine=cuisine, veg=veg, max_price=max_price,
                    min_rating=min_rating, max_eta=max_eta, min_spice=min_spice, exclude=exclude or [],
                    dish=dish, restaurant=restaurant, restaurant_id=restaurant_id,
                    max_spice=max_spice, jain=jain, omit_id=omit_id), recommend)
 
     @mcp.tool()
-    def get_menu(restaurant_id: str, filters: Filters | None = None) -> Menu:
+    async def get_menu(restaurant_id: str, filters: Filters | None = None) -> Menu:
         """List profile-compatible dishes. Use filters for additional user requirements."""
-        return run(Commerce.menu, restaurant_id, filters or Filters())
+        return await run_in_threadpool(run, Commerce.menu, restaurant_id, filters or Filters())
 
     @mcp.tool()
-    def add_to_cart(dish_id: str, quantity: int = 1, operation: Literal["add","set","remove","swap"] = "add",
+    async def add_to_cart(dish_id: str, quantity: int = 1, operation: Literal["add","set","remove","swap"] = "add",
                     replace_id: str | None = None, max_total: int | None = None,
                     expected_quantity: int | None = None, expected_price: int | None = None,
                     conditions: Filters | None = None) -> Cart:
         """Edit the cart. For swap supply replace_id. Include the user's explicit total cap."""
-        return run(Commerce.edit, Edit(dish_id=dish_id, quantity=quantity, operation=operation,
+        return await run_in_threadpool(run, Commerce.edit, Edit(dish_id=dish_id, quantity=quantity, operation=operation,
                                       replace_id=replace_id, max_total=max_total,
                                       expected_quantity=expected_quantity, expected_price=expected_price,
                                       conditions=conditions))
 
     @mcp.tool()
-    def view_cart() -> Cart:
+    async def view_cart() -> Cart:
         """Show the current user's cart."""
-        return run(Commerce.cart)
+        return await run_in_threadpool(run, Commerce.cart)
 
     @mcp.tool()
-    def preview_order(approved_id: str | None = None) -> Preview:
+    async def preview_order(approved_id: str | None = None) -> Preview:
         """Show the quote and wait for yes. If requires_second_confirmation, pass its ID as approved_id here after yes and ask again."""
-        return run(Commerce.preview, approved_id)
+        return await run_in_threadpool(run, Commerce.preview, approved_id)
 
     @mcp.tool()
-    def place_order(confirmation_id: str, second_confirmation: bool = False) -> Receipt:
+    async def place_order(confirmation_id: str, second_confirmation: bool = False) -> Receipt:
         """After approval, consume the preview once. Above ₹2000 ask twice before setting second_confirmation."""
-        return run(Commerce.place, Checkout(confirmation_id=confirmation_id, second_confirmation=second_confirmation))
+        return await run_in_threadpool(run, Commerce.place, Checkout(confirmation_id=confirmation_id, second_confirmation=second_confirmation))
 
     @mcp.tool()
-    def track_order(order_id: str) -> Receipt:
+    async def track_order(order_id: str) -> Receipt:
         """Read the current status of your order."""
-        return run(Commerce.track, order_id)
+        return await run_in_threadpool(run, Commerce.track, order_id)
 
     @mcp.tool()
-    def cancel_order(order_id: str) -> Receipt:
+    async def cancel_order(order_id: str) -> Receipt:
         """Cancel your own order before preparation begins."""
-        return run(Commerce.track, order_id, True)
+        return await run_in_threadpool(run, Commerce.track, order_id, True)
 
     mcp_app = mcp.streamable_http_app()
 

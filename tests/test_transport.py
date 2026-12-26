@@ -1,6 +1,7 @@
 """Exercise the real loopback transport when inference outlasts an idle MCP connection."""
 import asyncio
 import socket
+import threading
 
 import httpx
 import uvicorn
@@ -58,3 +59,42 @@ def test_slow_inference_after_cart_read(tmp_path,monkeypatch):
     with socket.socket() as sock:
         sock.bind(("127.0.0.1",0))
         asyncio.run(run(sock))
+
+
+def test_waiting_mcp_transaction_does_not_freeze_health_probe(tmp_path, monkeypatch):
+    from twiggy.commerce import Commerce
+
+    started = threading.Event()
+    released = threading.Event()
+    original = Commerce.cart
+
+    def waiting(store):
+        started.set()
+        if not released.wait(timeout=4):
+            raise RuntimeError("The event loop could not release the simulated row lock")
+        return original(store)
+
+    monkeypatch.setattr(Commerce, "cart", waiting)
+    app = build(Settings(_env_file=None, database_url="sqlite:///"+(tmp_path/"busy.db").as_posix()))
+    initialize(app.state.engine)
+
+    async def scenario():
+        async with app.router.lifespan_context(app):
+            async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app),
+                                         base_url="http://127.0.0.1:8000") as client:
+                profile = dict(city="Bengaluru", diet="veg", allergens=[], budget=500)
+                token = (await client.post("/api/eval/token", json=profile)).json()["token"]
+                headers = {"Authorization": "Bearer "+token, "Accept": "application/json, text/event-stream"}
+                body = dict(jsonrpc="2.0", id=1, method="tools/call", params=dict(name="view_cart", arguments={}))
+                task = asyncio.create_task(client.post("/mcp", headers=headers, json=body))
+                try:
+                    assert await asyncio.to_thread(started.wait, 3)
+                    probe = await asyncio.wait_for(client.get("/health"), timeout=2)
+                    assert probe.status_code == 200
+                finally:
+                    released.set()
+                result = (await task).raise_for_status().json()["result"]
+                assert not result.get("isError")
+                assert result["structuredContent"]["total"] == 0
+
+    asyncio.run(scenario())
