@@ -41,7 +41,7 @@ Use Node 24, npm ci, npm run build and npm start for the frontend. Keep the depl
 ## Verify before submitting
 
 1. GET /health should return 200. GET /ready should return 200 only when the application tables can be queried and the v1 catalogue contains 120 restaurants and 3,000 dishes. The probes do not spend provider credits.
-2. Try registration, email verification, profile setup, reload, sign-out and re-entry over HTTPS. Test the microphone on a physical device. Verify the SSE order and chat responses arrive incrementally through the actual proxy.
+2. Try registration, profile setup, reload, sign-out and re-entry over HTTPS. Check the email code flow if required by the Neon branch. FastAPI verifies the signed identity token. Email verification is a separate provider setting. Test the microphone on a physical device. Verify the SSE order and chat responses arrive incrementally through the actual proxy.
 3. Run the external client against the grading API. Prime the npm cache once as shown in README.md. The command creates a new test account, places and cancels a simulated order and revokes its token.
 
 ```powershell

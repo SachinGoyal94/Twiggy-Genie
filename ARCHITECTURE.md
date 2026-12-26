@@ -52,6 +52,41 @@ The ranking step uses Indian Standard Time across the six cities. Breakfast star
 - Persist a preview for five minutes. Validate current cart, account, total, eligibility and expiry under lock. Consume approval atomically with order creation. See [security](SECURITY.md).
 - Derive order status from elapsed time for deterministic tests and restart recovery. Authenticated SSE streams publish status changes after short database reads. Each read checks ownership and token expiry. No background worker is needed for simulated delivery.
 
+## Checkout across turns
+
+The host sees an itemized preview. The agent keeps the confirmation ID on the server. A direct MCP client receives the ID and must ask the user before passing it back. The commerce service checks the same rules for both clients.
+
+```mermaid
+sequenceDiagram
+    actor Host
+    participant Genie as LangGraph
+    participant Commerce as Commerce via MCP
+    participant DB as PostgreSQL
+    Genie->>Commerce: preview_order()
+    Commerce->>DB: Store cart snapshot and ID A for five minutes
+    Commerce-->>Genie: Items, total, ETA, ID A
+    Genie-->>Host: Review and confirm
+    Host->>Genie: Yes
+    alt Total above ₹2,000
+        Genie->>Commerce: preview_order(approved_id=A)
+        Commerce->>DB: Validate A and replace it with ID B
+        Commerce-->>Genie: Second preview and ID B
+        Genie-->>Host: Confirm the total again
+        Host->>Genie: Yes
+        Genie->>Commerce: place_order(B, second_confirmation=true)
+    else Total at most ₹2,000
+        Genie->>Commerce: place_order(A)
+    end
+    Commerce->>DB: Lock account and validate current preview
+    alt Cart unchanged and approval valid
+        Commerce->>DB: Save order, clear cart and consume ID atomically
+        Commerce-->>Genie: Receipt
+    else Guest edited cart, ID expired or already used
+        Commerce-->>Genie: Reject checkout
+        Genie-->>Host: Request a fresh review
+    end
+```
+
 ## Deployment target
 
 Next.js on Vercel, FastAPI on a long-running HTTPS service, Neon Better Auth and Postgres. Keep the backend URL configurable. Ensure proxies support streaming and forward Authorization. Run migrations as a separate deployment step. Smoke-test /mcp without a trailing slash from MCP Inspector.

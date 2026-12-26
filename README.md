@@ -1,5 +1,7 @@
 # Twiggy Genie
 
+[Demo and walkthrough](WALKTHROUGH.md) · [Automated checks](https://github.com/SachinGoyal94/Twiggy-Genie/actions/workflows/checks.yml)
+
 Twiggy Genie combines a Next.js ordering assistant, FastAPI commerce backend and authenticated Streamable HTTP MCP server. See the [deployment checklist](DEPLOYMENT.md) for the web and API environments, migration command, grading endpoint and hosted Inspector test. See the [architecture](ARCHITECTURE.md), [implementation plan](IMPLEMENTATION_PLAN.md), [agent design](AGENT_DESIGN.md), [security model](SECURITY.md) and [evaluation protocol](EVALUATION.md).
 
 ## Local development
@@ -50,7 +52,7 @@ Set ELEVENLABS_API_KEY and ELEVENLABS_VOICE_ID in .env and restart FastAPI. The 
 
 Use localhost or HTTPS. Tap the microphone, speak for up to 30 seconds, then stop and review the Scribe v2 transcript. Send submits the text to the same ordering graph. Use Stop audio to interrupt playback or Listen to replay the latest response. Each playback currently requests new audio. Only authenticated requests can access the voice routes. The API accepts up to 3 MiB per recording.
 
-POST /api/chat?stream=true returns server-sent events for tool starts, preview items and the completed reply. The default JSON endpoint still supports scripted clients. The server keeps the last reply per bearer so callers cannot supply arbitrary text directly to the speech endpoint. Before public release, apply quotas to the evaluation-token and paid provider routes.
+POST /api/chat?stream=true returns server-sent events for tool starts, preview items and the completed reply. The default JSON endpoint still supports scripted clients. The server keeps the last reply per bearer so callers cannot supply arbitrary text directly to the speech endpoint. The API rate-limits evaluation tokens, chat and voice. Set provider spending limits separately.
 
 ## Test a fresh user
 
