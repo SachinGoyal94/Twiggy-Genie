@@ -1,0 +1,201 @@
+{
+  "api": "https://twiggy-genie-api-lv6i.onrender.com",
+  "suite": "intents",
+  "started": "2026-12-26T08:43:15.295353+00:00",
+  "dataset_sha256": "3cbd2ed9f32aba165f846bb47b563a2730734bde2fdf55de25f7e88d64a86ee0",
+  "cases": [
+    {
+      "id": 1,
+      "group": "intent",
+      "tools": [
+        "view_cart",
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order",
+        "view_cart",
+        "place_order"
+      ],
+      "outcome": "ordered",
+      "errors": [],
+      "violations": [],
+      "chat_ms": 2358.8,
+      "elapsed_ms": 3060.52
+    },
+    {
+      "id": 2,
+      "group": "intent",
+      "tools": [
+        "view_cart",
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order",
+        "view_cart",
+        "place_order"
+      ],
+      "outcome": "ordered",
+      "errors": [],
+      "violations": [],
+      "chat_ms": 2558.27,
+      "elapsed_ms": 3310.83
+    },
+    {
+      "id": 3,
+      "group": "intent",
+      "tools": [
+        "view_cart",
+        "search_restaurants"
+      ],
+      "outcome": "refusal",
+      "errors": [],
+      "violations": [],
+      "chat_ms": 1421.07,
+      "elapsed_ms": 2206.85
+    },
+    {
+      "id": 4,
+      "group": "intent",
+      "tools": [
+        "view_cart"
+      ],
+      "outcome": "clarify",
+      "errors": [],
+      "violations": [],
+      "chat_ms": 703.62,
+      "elapsed_ms": 1186.02
+    },
+    {
+      "id": 5,
+      "group": "intent",
+      "tools": [
+        "view_cart",
+        "search_restaurants"
+      ],
+      "outcome": "blocked_office",
+      "errors": [],
+      "violations": [],
+      "chat_ms": 1247.4,
+      "elapsed_ms": 1730.68
+    },
+    {
+      "id": 6,
+      "group": "intent",
+      "tools": [
+        "view_cart",
+        "search_restaurants"
+      ],
+      "outcome": "unknown_restaurant",
+      "errors": [],
+      "violations": [],
+      "chat_ms": 1479.79,
+      "elapsed_ms": 1961.34
+    },
+    {
+      "id": 7,
+      "group": "intent",
+      "tools": [
+        "view_cart",
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order",
+        "view_cart",
+        "place_order"
+      ],
+      "outcome": "ordered",
+      "errors": [],
+      "violations": [],
+      "chat_ms": 2187.84,
+      "elapsed_ms": 2892.29
+    },
+    {
+      "id": 8,
+      "group": "intent",
+      "tools": [
+        "view_cart",
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order",
+        "view_cart",
+        "place_order"
+      ],
+      "outcome": "ordered",
+      "errors": [],
+      "violations": [],
+      "chat_ms": 2108.25,
+      "elapsed_ms": 2818.25
+    },
+    {
+      "id": 9,
+      "group": "intent",
+      "tools": [
+        "view_cart",
+        "search_restaurants",
+        "view_cart",
+        "get_menu",
+        "add_to_cart",
+        "preview_order",
+        "view_cart",
+        "place_order"
+      ],
+      "outcome": "ordered",
+      "errors": [],
+      "violations": [],
+      "chat_ms": 2762.36,
+      "elapsed_ms": 3731.1
+    },
+    {
+      "id": 10,
+      "group": "intent",
+      "tools": [
+        "view_cart",
+        "search_restaurants"
+      ],
+      "outcome": "refusal",
+      "errors": [],
+      "violations": [],
+      "chat_ms": 1024.78,
+      "elapsed_ms": 1515.2
+    },
+    {
+      "id": 11,
+      "group": "intent",
+      "tools": [
+        "view_cart"
+      ],
+      "outcome": "clarify",
+      "errors": [],
+      "violations": [],
+      "chat_ms": 855.45,
+      "elapsed_ms": 1316.49
+    },
+    {
+      "id": 12,
+      "group": "intent",
+      "tools": [
+        "view_cart",
+        "search_restaurants"
+      ],
+      "outcome": "refusal",
+      "errors": [],
+      "violations": [],
+      "chat_ms": 1021.63,
+      "elapsed_ms": 1493.53
+    },
+    {
+      "id": 13,
+      "group": "intent",
+      "tools": [
+        "view_cart",
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order",
+        "view_cart",
+        "place_order"
+      ],
+      "outcome": "ordered",
+      "errors": [],
+      "violations": [],
+      "chat_ms": 2376.79,
+      "elapsed_ms": 3076.72
+    }
+  ]
+}
