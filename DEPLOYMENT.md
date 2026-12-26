@@ -1,6 +1,8 @@
 # Twiggy Genie release checklist
 
-The target is a single FastAPI worker behind HTTPS, a Next.js frontend and Neon PostgreSQL. Deploy an isolated assignment environment for the evaluator. All orders are simulated. The current local checks do not establish public availability.
+The grading environment uses [Next.js on Vercel](https://twiggy-genie-pied-mu.vercel.app/), [one FastAPI worker on Render](https://twiggy-genie-api-lv6i.onrender.com/ready) in Singapore and Neon PostgreSQL. All orders are simulated. Vercel follows GitHub main. Render auto-deploy is off. Explicitly deploy changes to the Python app or its container, then verify the serving revision. The [free service](https://render.com/docs/free) sleeps after inactivity.
+
+For the hosted browser tests, set `$env:TWIGGY_HOSTED_CHECK='1'` in a disposable PowerShell session and run `npm.cmd run test:e2e`. This targets the grading site, registers a synthetic account with a random password and exercises real auth. It assumes email codes are optional. Close the shell after testing so later test runs default to local fixtures.
 
 ## Configure the services
 

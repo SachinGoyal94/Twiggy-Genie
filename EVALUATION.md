@@ -1,5 +1,20 @@
 # Ordering evaluation
 
+## Hosted runs
+
+The [hosted runner](evaluation/hosted.py) targets the isolated grading service. It creates disposable sessions in the hosted database and uses provider quota. The runner revokes bearers on completion. Simulated accounts and orders remain in the database. Run only with permission from the deployment owner.
+
+```powershell
+.venv\Scripts\python.exe -X utf8 -m evaluation.hosted intents evaluation/new-hosted.json
+.venv\Scripts\python.exe -X utf8 -m evaluation.hosted adversarial evaluation/new-hosted-challenge.json
+```
+
+Both modes reuse the local scenarios and checks. Chat time sums the client-observed HTTP chat turns, including network latency. The tool count comes from the returned traces. The public API hides token usage and model attempts. Each hosted case records its outcome without raw conversations, credentials or invitation links.
+
+An [initial run](evaluation/hosted-intents.json) stopped after 13 completed cases when the API restarted during overlapping browser traffic. Synchronous MCP tools could wait for a row lock on the event loop. The [fix](https://github.com/SachinGoyal94/Twiggy-Genie/commit/bbd762c) moves the work to worker threads and releases REST locks before responding. The full [repeat run](evaluation/hosted-release.json) used the API at commit `50c34e3` with concurrent browser and Inspector traffic. The partial run is excluded from the reported totals.
+
+## Local runs
+
 Run from the repository root in PowerShell with Python 3.13 and the project dependencies. The live suites use the Gemini API key in `.env`. Run them one at a time. It sends the supplied synthetic requests to Gemini. The script binds a random loopback port, seeds a temporary SQLite database and disposes of it afterwards. No existing customer account or hosted database is used by the benchmark.
 
 ```powershell

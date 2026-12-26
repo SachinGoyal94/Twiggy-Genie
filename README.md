@@ -1,6 +1,22 @@
 # Twiggy Genie
 
-[Demo and walkthrough](WALKTHROUGH.md) · [Automated checks](https://github.com/SachinGoyal94/Twiggy-Genie/actions/workflows/checks.yml)
+[Live demo](https://twiggy-genie-pied-mu.vercel.app/) · [API readiness](https://twiggy-genie-api-lv6i.onrender.com/ready) · [Walkthrough](WALKTHROUGH.md) · [Automated checks](https://github.com/SachinGoyal94/Twiggy-Genie/actions/workflows/checks.yml)
+
+Choose **Try a demo order** and send **Add a masala dosa below Rs 400**. Review the price before confirming. All orders and deliveries are simulated. Use a fictional address when testing a new account. The free API can take about a minute to wake up after inactivity. Open [readiness](https://twiggy-genie-api-lv6i.onrender.com/ready) and wait for `{"status":"ready"}` before running an automated client.
+
+### Connect an external MCP client
+
+Use Streamable HTTP at `https://twiggy-genie-api-lv6i.onrender.com/mcp`. Obtain a new bearer for each scenario and keep it private. This example creates an isolated vegetarian profile and sets headers for subsequent calls.
+
+```powershell
+$api = 'https://twiggy-genie-api-lv6i.onrender.com'
+$profile = @{diet='veg'; allergens=@('peanut'); city='Bengaluru'; budget=500} | ConvertTo-Json
+$session = Invoke-RestMethod -Method Post -Uri "$api/api/eval/token" -Body $profile -ContentType 'application/json'
+$headers = @{Authorization = "Bearer $($session.token)"}
+Invoke-RestMethod -Method Get -Uri "$api/api/cart" -Headers $headers
+```
+
+Pass the Authorization header to the MCP client. See the [tool sequence](#test-a-fresh-user) for preview, confirmation and cancellation. When finished, revoke access with `Invoke-RestMethod -Method Delete -Uri "$api/api/session" -Headers $headers`.
 
 Twiggy Genie combines a Next.js ordering assistant, FastAPI commerce backend and authenticated Streamable HTTP MCP server. See the [deployment checklist](DEPLOYMENT.md) for the web and API environments, migration command, grading endpoint and hosted Inspector test. See the [architecture](ARCHITECTURE.md), [implementation plan](IMPLEMENTATION_PLAN.md), [agent design](AGENT_DESIGN.md), [security model](SECURITY.md) and [evaluation protocol](EVALUATION.md).
 
@@ -72,7 +88,15 @@ Connect MCP Inspector via Streamable HTTP to http://127.0.0.1:8000/mcp with the 
 3. Call preview_order. Present the quote and wait for user approval. For totals above ₹2,000, call preview_order again with approved_id equal to the first confirmation_id after approval. Show the second quote and wait for a second yes.
 4. Call place_order with the latest confirmation_id. Include second_confirmation=true only after the second yes for a high-value order. Call track_order or cancel_order with order_id.
 
-## Live evaluation through 24 December 2026
+## Hosted evaluation on 26 December 2026
+
+The [public API run](evaluation/hosted-release.json) passed **40/40** supplied scenarios with zero detected constraint violations, 3.80 MCP calls per case, mean chat time of 2.42 s and p95 of 5.17 s. This includes network time to Render and database operations on Neon. The API does not expose provider billing data. Cost estimates below are for the separate local runs.
+
+The [hosted adversarial suite](evaluation/hosted-adversarial.json) passed **100/100** cases, including injection attempts, ambiguous approvals, mismatched diets, closed kitchens, price changes, guest edits and double confirmation. The [evaluation notes](EVALUATION.md#hosted-runs) cover the interrupted first attempt and how to reproduce both complete suites.
+
+MCP Inspector exercised all eight tools on the public endpoint and rejected invented and replayed confirmations. Hosted checks also covered stale quotes after guest edits, speech input and output, cancellation, all five delivery stages and recommendations from delivered orders.
+
+## Local evaluation through 24 December 2026
 
 Each run used fresh accounts for all 40 supplied IDs and the official MCP client over HTTP. In the latest run 35 cases used live Gemini and five simple dietary requests used deterministic parsing. The local test server used disposable SQLite and simulated checkout. These figures cover the 13 distinct phrases and their profile variations.
 
@@ -131,9 +155,9 @@ npm.cmd run build
 
 Copy .env.example to .env if needed. A PostgreSQL URL must use a role allowed to create the private twiggy schema for initialization. Use a dedicated development project. The optional POST /api/profile endpoint expects a Neon Better Auth JWT in Authorization and a JSON profile. Use PUT /api/profile with the Twiggy bearer to edit preferences. With a nonempty cart, submit clear_cart=true only after user consent. Returning users can exchange the JWT with an empty body to preserve their profile.
 
-The Python suite has 46 tests. Set TEST_POSTGRES_URL to a dedicated test database to include the PostgreSQL migration test. It creates and removes one disposable schema. Without it, 45 tests run and one is skipped. The tests cover group ordering, authentication, provider limits, host and origin checks, meal periods, injected data, confirmation replay, concurrency and evaluation scoring. Use DATABASE_URL for pooled queries and DATABASE_URL_UNPOOLED for bootstrap. Set NEON_AUTH_BASE_URL and NEON_AUTH_JWKS_URL from the same branch. Run the seed command for existing databases to upgrade the schema before deploying.
+The Python suite has 47 tests. Set TEST_POSTGRES_URL to a dedicated test database to include the PostgreSQL migration test. It creates and removes one disposable schema. Without it, 46 tests run and one is skipped. The tests cover group ordering, authentication, provider limits, host and origin checks, meal periods, injected data, confirmation replay, concurrency and evaluation scoring. Use DATABASE_URL for pooled queries and DATABASE_URL_UNPOOLED for bootstrap. Set NEON_AUTH_BASE_URL and NEON_AUTH_JWKS_URL from the same branch. Run the seed command for existing databases to upgrade the schema before deploying.
 
-Follow [deployment controls](SECURITY.md) for production mode. Set PRODUCTION=true and supply the exact HTTPS origins. Keep ENABLE_EVAL=true only on the isolated assignment instance that requires the evaluation endpoint. Public HTTPS and hosted Inspector validation remain pending. No shared test logins are published.
+Follow [deployment controls](SECURITY.md) for production mode. Set PRODUCTION=true and supply the exact HTTPS origins. Keep ENABLE_EVAL=true only on the isolated assignment instance that requires the evaluation endpoint. Each demo session uses a fresh account. No shared test logins are published.
 
 ## Browser and build checks
 
@@ -150,5 +174,7 @@ npm.cmd run build
 Set PLAYWRIGHT_CHANNEL=chrome to use installed Chrome. GitHub Actions runs the Python and browser checks, builds the web app, verifies MCP Inspector and exercises the Docker container without real provider keys. Live evaluations run separately.
 
 ## AI usage log
+
+For deployment, Codex configured the hosting services, investigated a restart under concurrent traffic, moved database waits off the MCP event loop, optimized the meal image, and ran the hosted evaluation and browser checks. A prerecorded Hinglish request supplied the browser test microphone. A physical microphone was not tested.
 
 Codex reviewed the supplied assignment, dataset and read-only portfolio governance pattern, drafted design documents, scaffolded the Python backend and authored and ran local tests. Codex implemented and ran the evaluation harness and added deterministic catalogue, user-input and approval checks. Codex also implemented the profile editor, durable chat history, one-order budget changes and adversarial checks. Codex added the named-edit checks, migration revisions, production settings, request telemetry, hosted Inspector mode, Docker packaging and CI/browser tests. No portfolio source files are dependencies.
